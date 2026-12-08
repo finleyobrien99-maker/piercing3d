@@ -56,23 +56,23 @@
   </nav>
 </header>
 
-<div class="promo-bar"><p><strong>23 Jewellery Types</strong> In 3D: Spin Them, Swap The Metal, <strong>Take Them Apart</strong></p></div>
+<div class="promo-bar"><p><strong>The Whole Piercing Range</strong> In 3D: Spin It, Swap The Metal, <strong>Watch It Come Apart</strong></p></div>
 
 <main id="main">
-  <section class="hero piece" id="top" data-model="hero" data-side="right" data-anim="loop">
+  <section class="hero piece" id="top" data-model="hero" data-metal="steel" data-side="right" data-name="Stars Drop Navel Bar">
     <div class="card hero-card">
       <p class="label">Piercing Jewellery Guide</p>
       <h1 class="section-title">Every Piece,<span>Up Close</span></h1>
-      <p class="sub">Every bar, ring, plug and top in the piercing jewellery range, rebuilt in 3D. See how it fastens, what it fits and how it comes apart.</p>
+      <p class="sub">All 28 jewellery types in the Blue Banana piercing range, each modelled on a real product. See how it fastens, what it fits and how it really comes apart.</p>
       <div class="cta">
         <a href="#fastening" class="btn btn--dark btn--wide">Start Exploring</a>
         <button class="btn btn--light" data-inspect="top">Inspect This One</button>
       </div>
       <div class="hero-stats">
-        <div><b>23</b><span>Jewellery Types</span></div>
-        <div><b>3</b><span>Fastenings</span></div>
-        <div><b>6</b><span>Metals</span></div>
-        <div><b>8</b><span>Stone Cuts</span></div>
+        <div><b>28</b><span>Jewellery Types</span></div>
+        <div><b>42</b><span>Real Products</span></div>
+        <div><b>16</b><span>Metals</span></div>
+        <div><b>15</b><span>Crystal Colours</span></div>
       </div>
     </div>
   </section>
@@ -90,7 +90,7 @@
   <section class="chapter" id="catalogue-start" data-model="none">
     <p class="label">Part Two</p>
     <h2 class="section-title">The Full Range</h2>
-    <p class="sub">Barbells, studs, rings, tops, surface and stretched pieces. Hit Inspect In 3D on any of them to spin it, change the metal and stones, and take it apart.</p>
+    <p class="sub">Every jewellery type Blue Banana sells, each modelled on a real product you can buy. Hit Inspect In 3D on any of them to spin it, change the metal and stones, and take it apart.</p>
   </section>
 
   <div id="catalogue"></div>
@@ -143,24 +143,23 @@
       </ul>
     </section>
   </div>
-  <p class="footer-note">Concept build by Fin. Every model is made in code. Sizes are typical ranges, not product specs, so always check with your piercer. Stock counts were taken from bluebanana.com in December 2026.</p>
+  <p class="footer-note">Concept build by Fin. Every model is made in code from Blue Banana's product photos. Product names, prices and stock counts were taken from bluebanana.com on 8 December 2026. Sizes are typical ranges, so always check with your piercer.</p>
   <p class="site-footer__copy">© 2026 - Blue Banana</p>
 </footer>
 
 <aside id="dock" class="dock" aria-label="Metal and stones">
-  <span class="lbl">Metal</span><div id="dockSwatches" class="swatches"></div>
-  <span class="sep" aria-hidden="true"></span>
-  <span class="lbl">Stones</span><div id="dockGems" class="swatches gems"></div>
-  <span id="dockLabel" class="dock-label"></span>
+  <div class="dock-row"><span class="lbl">Metal</span><div id="dockMetals" class="swatches"></div></div>
+  <div class="dock-row"><span class="lbl">Stones</span><div id="dockGems" class="swatches gems"></div></div>
+  <p id="dockLabel" class="dock-label"></p>
 </aside>
 <div id="hud" class="hud" aria-hidden="true"><span class="hud-dot"></span><span id="hudName"></span></div>
 
 <div id="inspector" class="inspector" aria-hidden="true" role="dialog" aria-label="3D inspector">
-  <div class="ins-top"><div><p class="label">Inspecting</p><h3 id="insName" class="section-title"></h3></div><button id="insClose" class="btn btn--dark">Close</button></div>
+  <div class="ins-top"><div><p class="label">Inspecting</p><h3 id="insName" class="section-title"></h3><p id="insSub" class="ins-sub"></p><div id="insVariants" class="variants"></div></div><button id="insClose" class="btn btn--dark">Close</button></div>
   <div class="ins-bottom">
-    <div class="ctrl"><span class="lbl">Metal</span><div id="insFinish" class="swatches"></div></div>
-    <div class="ctrl"><span class="lbl">Stones</span><div id="insGems" class="swatches gems"></div></div>
-    <label class="ctrl"><span class="lbl">Wear</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.15"></label>
+    <div class="ctrl ctrl--stack"><span class="lbl">Metal</span><div id="insMetals" class="swatches"></div></div>
+    <div class="ctrl ctrl--stack"><span class="lbl">Stones</span><div id="insGems" class="swatches gems"></div></div>
+    <label class="ctrl"><span class="lbl">Wear</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.12"></label>
     <button id="explode" class="btn btn--yellow" aria-pressed="false">Take It Apart</button>
     <p class="hint">Drag to spin, scroll to zoom, Esc to close</p>
   </div>

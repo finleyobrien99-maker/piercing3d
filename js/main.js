@@ -1,23 +1,35 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { MAT, FINISHES, GEM_COLOURS, setFinish, setWear, setGemColour, loadEnvironment } from './materials.js';
-import { BUILDERS } from './models.js';
+import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
+import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
+import { MAT, METALS, GEM_COLOURS, metalMat, setWear, setGemColour, loadEnvironment } from './materials.js';
+import { BUILDERS, explodeTo, canTakeApart, takeApartSecs } from './models.js';
 import { THREADING, ITEMS } from './data.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
 const loaderText = $('#loaderText');
 
-// ================= DOM =================
-const pad = (n) => String(n).padStart(2, '0');
-
-function chips(list) { return list.map((f) => `<span class="chip">${esc(f)}</span>`).join(''); }
+/* ======================= DOM ======================= */
+function priceHTML(p) {
+  const [now, was] = String(p).split(/\s+was:?\s+/i);
+  return `<span class="price${was ? ' price--sale' : ''}">${esc(now)}</span>${was ? `<span class="price--was">${esc(was)}</span>` : ''}`;
+}
+function productHTML(v) {
+  const pr = v.product, also = v.also;
+  return `<p class="lbl">Modelled On</p>
+    <a class="prod-name" href="${esc(pr.u)}" target="_blank" rel="noopener">${esc(pr.n.replace(/^Blue Banana /, ''))}</a>
+    <p class="prod-price">${priceHTML(pr.p)}</p>
+    ${also ? `<p class="prod-also">With <a href="${esc(also.u)}" target="_blank" rel="noopener">${esc(also.n.replace(/^Blue Banana /, ''))}</a> ${priceHTML(also.p)}</p>` : ''}
+    <a class="prod-link" href="${esc(pr.u)}" target="_blank" rel="noopener">View On Blue Banana</a>`;
+}
 
 $('#threading').innerHTML = THREADING.map((t, i) => `
-  <section class="piece" id="${t.id}" data-model="${t.id}" data-side="${i % 2 ? 'left' : 'right'}" ${t.anim !== false ? 'data-anim="loop"' : ''} data-name="${esc(t.name)}">
+  <section class="piece" id="${t.id}" data-model="${t.model}" data-metal="${t.metal}" data-side="${i % 2 ? 'left' : 'right'}" data-name="${esc(t.name)}">
     <div class="ghost" aria-hidden="true">${esc(t.name.split(' ')[0])}</div>
     <div class="card">
-      <div class="meta"><span>${esc(t.kicker)}</span><span class="dot"></span><span>How it fastens</span></div>
+      <div class="meta"><span>${esc(t.kicker)}</span><span class="dot"></span><span>How It Fastens</span></div>
       <h2 class="section-title">${esc(t.name)}</h2>
       <p class="desc">${esc(t.desc)}</p>
       <ul class="pros">${t.pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
@@ -26,55 +38,57 @@ $('#threading').innerHTML = THREADING.map((t, i) => `
     </div>
   </section>`).join('');
 
-$('#catalogue').innerHTML = ITEMS.map((it, i) => `
-  <section class="piece" id="${it.id}" data-model="${it.id}" data-side="${i % 2 ? 'left' : 'right'}" ${it.anim ? 'data-anim="loop"' : ''} data-name="${esc(it.name)}">
-    <div class="ghost" aria-hidden="true">${esc(it.name.split(' ').slice(-1)[0])}</div>
+$('#catalogue').innerHTML = ITEMS.map((it, i) => {
+  const v = it.variants[0];
+  return `
+  <section class="piece" id="${it.id}" data-model="${v.model}" data-metal="${v.metal ?? ''}" data-side="${i % 2 ? 'left' : 'right'}" data-name="${esc(it.type)}" data-variant="0">
+    <div class="ghost" aria-hidden="true">${esc(it.type.split(' ').slice(-1)[0])}</div>
     <div class="card">
       <div class="meta"><span>${pad(i + 1)} / ${pad(ITEMS.length)}</span><span class="dot"></span><span>${esc(it.group)}</span></div>
-      <h2 class="section-title">${esc(it.name)}</h2>
-      ${it.aka ? `<p class="aka">aka ${esc(it.aka)}</p>` : ''}
+      <h2 class="section-title">${esc(it.type)}</h2>
       <p class="desc">${esc(it.desc)}</p>
-      <dl class="spec">
-        <div><dt>Gauge</dt><dd>${esc(it.gauge)}</dd></div>
-        <div><dt>Size</dt><dd>${esc(it.size)}</dd></div>
-        <div><dt>Fastening</dt><dd>${esc(it.fasten)}</dd></div>
-      </dl>
-      <div class="fits"><span class="lbl">Fits</span>${chips(it.fits)}</div>
+      ${it.variants.length > 1 ? `<div class="variants" role="group" aria-label="${esc(it.type)} styles">${it.variants.map((x, k) => `<button class="var${k ? '' : ' on'}" data-var="${k}" aria-pressed="${!k}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+      <div class="how"><span class="lbl">How It Works</span><p>${esc(it.how)}</p></div>
+      <div class="product">${productHTML(v)}</div>
+      <dl class="spec"><div><dt>Gauge</dt><dd>${esc(it.gauge)}</dd></div><div><dt>Size</dt><dd>${esc(it.size)}</dd></div></dl>
+      <div class="fits"><span class="lbl">Fits</span>${it.fits.map((f) => `<span class="chip">${esc(f)}</span>`).join('')}</div>
       <button class="inspect" data-inspect="${it.id}">Inspect In 3D</button>
     </div>
-  </section>`).join('');
+  </section>`;
+}).join('');
 
-const names = ITEMS.map((i) => i.name);
-$('#marquee').innerHTML = `<div class="track">${[...names, ...names].map((n) => `<span>${esc(n)}</span><i></i>`).join('')}</div>`;
+const types = ITEMS.map((i) => i.type);
+$('#marquee').innerHTML = `<div class="track">${[...types, ...types].map((n) => `<span>${esc(n)}</span><i></i>`).join('')}</div>`;
 
-// location finder (inverted from ITEMS.fits)
 const LOC = {};
 ITEMS.forEach((it) => it.fits.forEach((f) => (LOC[f] ||= []).push(it)));
-const locNames = Object.keys(LOC).sort();
-$('#locGrid').innerHTML = locNames.map((l) => `<button class="loc" data-loc="${esc(l)}">${esc(l)}<sup>${LOC[l].length}</sup></button>`).join('');
+$('#locGrid').innerHTML = Object.keys(LOC).sort().map((l) => `<button class="loc" data-loc="${esc(l)}">${esc(l)}<sup>${LOC[l].length}</sup></button>`).join('');
 function pickLoc(l) {
   document.querySelectorAll('.loc').forEach((b) => b.classList.toggle('on', b.dataset.loc === l));
-  $('#locOut').innerHTML = `<p class="locHead">${esc(l)}: ${LOC[l].length} Options</p>` +
-    LOC[l].map((it) => `<a href="#${it.id}" class="locItem"><span>${esc(it.name)}</span><em>${esc(it.group)}</em></a>`).join('');
+  $('#locOut').innerHTML = `<p class="locHead">${esc(l)}: ${LOC[l].length} Options</p>` + LOC[l].map((it) => `<a href="#${it.id}" class="locItem"><span>${esc(it.type)}</span><em>${esc(it.group)}</em></a>`).join('');
 }
 $('#locGrid').addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) pickLoc(b.dataset.loc); });
 pickLoc('Helix');
 
-// finish swatches (global dock + inspector)
-function swatches(el) {
-  el.innerHTML = Object.entries(FINISHES).map(([k, f]) => `<button class="sw" data-finish="${k}" title="${esc(f.label)}" aria-label="${esc(f.label)}" style="background:${f.swatch}"></button>`).join('');
+/* metal + stone pickers: only Blue Banana's own materials and crystal colours */
+let metalKey = 'asSold', gemKey = '';
+function metalSwatches(el) {
+  el.innerHTML = `<button class="sw sw--sold" data-metal="asSold" title="As Sold" aria-label="As Sold">As Sold</button>` +
+    Object.entries(METALS).map(([k, f]) => `<button class="sw" data-metal="${k}" title="${esc(f.label)}" aria-label="${esc(f.label)}" style="background:${f.swatch}"></button>`).join('');
 }
-swatches($('#dockSwatches')); swatches($('#insFinish'));
 function gemSwatches(el) {
-  el.innerHTML = `<button class="gsw orig" data-gem="" title="Original stones" aria-label="Original stones"></button>` +
-    Object.entries(GEM_COLOURS).map(([k, g]) => `<button class="gsw" data-gem="${k}" title="${esc(g.label)}" aria-label="${esc(g.label)}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${g.hex} 38%,${g.hex} 62%,#000 130%)"></button>`).join('');
+  el.innerHTML = `<button class="gsw orig" data-gem="" title="As Sold" aria-label="Stones as sold"></button>` +
+    Object.entries(GEM_COLOURS).map(([k, g]) => `<button class="gsw" data-gem="${k}" title="${esc(g.label)}" aria-label="${esc(g.label)}" style="background:${g.ab ? 'conic-gradient(#fff,#ffd6f0,#d6f3ff,#fff3c4,#fff)' : `radial-gradient(circle at 35% 30%,#fff 0,${g.hex} 40%,${g.hex} 62%,#000 140%)`}"></button>`).join('');
 }
+metalSwatches($('#dockMetals')); metalSwatches($('#insMetals'));
 gemSwatches($('#dockGems')); gemSwatches($('#insGems'));
-let finishKey = 'titanium', gemKey = '';
-const updateLabel = () => { $('#dockLabel').textContent = `${FINISHES[finishKey].label} · ${gemKey ? GEM_COLOURS[gemKey].label : 'Original stones'}`; };
-function applyFinish(k) {
-  finishKey = k; setFinish(k);
-  document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.finish === k));
+const updateLabel = () => {
+  $('#dockLabel').textContent = `${metalKey === 'asSold' ? 'Metal As Sold' : METALS[metalKey].label} · ${gemKey ? GEM_COLOURS[gemKey].label : 'Stones As Sold'}`;
+};
+function applyMetalChoice(k) {
+  metalKey = k;
+  document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.metal === k));
+  for (const [key, p] of Object.entries(cache)) paintPiece(p);
   updateLabel();
 }
 function applyGem(k) {
@@ -83,111 +97,113 @@ function applyGem(k) {
   updateLabel();
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('.sw'); if (b) applyFinish(b.dataset.finish);
+  const m = e.target.closest('.sw'); if (m) applyMetalChoice(m.dataset.metal);
   const g = e.target.closest('.gsw'); if (g) applyGem(g.dataset.gem);
+  const v = e.target.closest('.var[data-var]'); if (v && v.closest('.piece')) pickVariant(v.closest('.piece'), +v.dataset.var);
 });
-applyGem('');
-applyFinish('titanium');
 
-// ================= THREE =================
+/* ======================= THREE ======================= */
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.toneMapping = THREE.NeutralToneMapping; // product-photo style, no filmic crush
-renderer.toneMappingExposure = 1.2;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xededed);
+const BG = new THREE.Color(0xededed);
+scene.background = BG;
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-camera.position.set(0, 0, 7);
+const HOME = new THREE.Vector3(0, 1.35, 6.8), LOOK = new THREE.Vector3(0, -0.12, 0);
+camera.position.copy(HOME); camera.lookAt(LOOK);
 
-loaderText.textContent = 'Lighting the studio';
+loaderText.textContent = 'Setting Up The Lightbox';
 scene.environment = await loadEnvironment(renderer);
-scene.environmentIntensity = 1.25;
 
 const controls = new OrbitControls(camera, canvas);
 controls.enabled = false; controls.enableDamping = true; controls.enablePan = false;
-controls.minDistance = 2.6; controls.maxDistance = 14; controls.autoRotateSpeed = 1.2;
+controls.minDistance = 2.4; controls.maxDistance = 14; controls.autoRotateSpeed = 1.1;
 
 const stage = new THREE.Group(); scene.add(stage);
-const cache = {};
 
-function getPiece(k) {
+/* soft contact shadow, like a product sitting on a lightbox floor */
+const SH = { w: 5.5, h: 5.5, camH: 3.4, y: -1.48 };
+const shadowGroup = new THREE.Group(); shadowGroup.position.y = SH.y; scene.add(shadowGroup);
+const rtShadow = new THREE.WebGLRenderTarget(512, 512), rtBlur = new THREE.WebGLRenderTarget(512, 512);
+rtShadow.texture.generateMipmaps = rtBlur.texture.generateMipmaps = false;
+const planeGeo = new THREE.PlaneGeometry(SH.w, SH.h).rotateX(Math.PI / 2);
+const shadowPlane = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: rtShadow.texture, opacity: 0.42, transparent: true, depthWrite: false, toneMapped: false }));
+shadowPlane.renderOrder = 1; shadowPlane.scale.y = -1; shadowGroup.add(shadowPlane);
+const blurPlane = new THREE.Mesh(planeGeo); blurPlane.visible = false; shadowGroup.add(blurPlane);
+const shadowCam = new THREE.OrthographicCamera(-SH.w / 2, SH.w / 2, SH.h / 2, -SH.h / 2, 0, SH.camH); shadowCam.rotation.x = Math.PI / 2; shadowGroup.add(shadowCam);
+const depthMat = new THREE.MeshDepthMaterial(); depthMat.userData.darkness = { value: 1.15 };
+depthMat.onBeforeCompile = (sh) => { sh.uniforms.darkness = depthMat.userData.darkness; sh.fragmentShader = `uniform float darkness;\n${sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );', 'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * darkness );')}`; };
+depthMat.depthTest = depthMat.depthWrite = false;
+const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader), vBlur = new THREE.ShaderMaterial(VerticalBlurShader); hBlur.depthTest = vBlur.depthTest = false;
+function blurShadow(amount) {
+  blurPlane.visible = true;
+  blurPlane.material = hBlur; hBlur.uniforms.tDiffuse.value = rtShadow.texture; hBlur.uniforms.h.value = amount / 256;
+  renderer.setRenderTarget(rtBlur); renderer.render(blurPlane, shadowCam);
+  blurPlane.material = vBlur; vBlur.uniforms.tDiffuse.value = rtBlur.texture; vBlur.uniforms.v.value = amount / 256;
+  renderer.setRenderTarget(rtShadow); renderer.render(blurPlane, shadowCam);
+  blurPlane.visible = false;
+}
+function renderShadow() {
+  scene.background = null; shadowPlane.visible = false; scene.overrideMaterial = depthMat;
+  const ca = renderer.getClearAlpha(); renderer.setClearAlpha(0);
+  renderer.setRenderTarget(rtShadow); renderer.clear(); renderer.render(scene, shadowCam);
+  scene.overrideMaterial = null; blurShadow(3.2); blurShadow(1.2);
+  renderer.setRenderTarget(null); renderer.setClearAlpha(ca); scene.background = BG; shadowPlane.visible = true;
+}
+
+/* pieces */
+const cache = {};
+function paintPiece(p) {
+  const asSold = metalKey === 'asSold', base = asSold ? (p.userData.soldMetal || 'steel') : metalKey;
+  p.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material === MAT.metal) o.userData.isMetal = true;
+    if (o.userData.isMetal) o.material = metalMat(asSold && o.userData.metalKey ? o.userData.metalKey : base);
+  });
+}
+function getPiece(model, soldMetal) {
+  const k = model + '|' + (soldMetal || '');
   if (cache[k]) return cache[k];
-  const raw = BUILDERS[k]();
+  const raw = BUILDERS[model]();
   raw.updateMatrixWorld(true);
   const sph = new THREE.Box3().setFromObject(raw).getBoundingSphere(new THREE.Sphere());
   const inner = new THREE.Group(); inner.add(raw); raw.position.sub(sph.center);
   const outer = new THREE.Group(); outer.add(inner);
-  outer.userData.norm = 1.3 / sph.radius;
-  outer.userData.tilt = raw.userData.tilt || 0;
-  outer.userData.front = !!raw.userData.front;
-  const parts = [];
-  raw.traverse((o) => { if (o.userData.ex || o.userData.hinge) { o.userData.home = o.position.clone(); o.userData.homeQ = o.quaternion.clone(); parts.push(o); } });
-  outer.userData.parts = parts;
-  outer.userData.state = { t: 0, dir: 1 };
-  outer.userData.ex = 0;
+  Object.assign(outer.userData, { raw, norm: 1.3 / sph.radius, tilt: raw.userData.tilt || 0, soldMetal: soldMetal || 'steel', state: { t: 0, dir: 1 }, ex: 0, loopT: 0 });
+  paintPiece(outer);
   return (cache[k] = outer);
 }
 
-// ---- take-apart choreography: one part at a time, like hands doing it ----
-const UPV = new THREE.Vector3(0, 1, 0), XV = new THREE.Vector3(1, 0, 0), tmpV = new THREE.Vector3();
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const inOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
-const outCubic = (x) => 1 - Math.pow(1 - x, 3);
-const outBack = (x) => { const c = 1.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
-
-function animatePart(o, u) {
-  const d = o.userData;
-  o.position.copy(d.home); o.quaternion.copy(d.homeQ);
-  if (d.hinge) { o.rotateOnAxis(d.hinge.axis, d.hinge.angle * (u < 1 ? outBack(u) : 1)); return; }
-  const exLen = d.ex.length(); tmpV.copy(d.ex).normalize();
-  const m = d.motion || { type: 'pop' };
-  let dist = 0;
-  if (m.type === 'screw') {
-    // turn anticlockwise and back out along the thread, then lift clear
-    const a = clamp01(u / 0.72), turn = inOut(a);
-    o.rotateOnAxis(UPV, turn * m.turns * Math.PI * 2);
-    dist = turn * m.thread + outCubic(clamp01((u - 0.72) / 0.28)) * Math.max(0, exLen - m.thread);
-  } else if (m.type === 'pull') {
-    // grip, wiggle it loose against the bent pin, then pull straight out
-    const a = clamp01(u / 0.4);
-    o.rotateOnAxis(XV, Math.sin(a * Math.PI * 5) * 0.09 * (1 - a));
-    o.rotateOnAxis(UPV, Math.sin(a * Math.PI * 3) * 0.25 * (1 - a));
-    dist = inOut(a) * exLen * 0.12 + outCubic(clamp01((u - 0.4) / 0.6)) * exLen * 0.88;
-  } else {
-    // pop: small nudge against the ring's tension, then it springs free
-    const a = clamp01(u / 0.3);
-    dist = inOut(a) * exLen * 0.08 + outCubic(clamp01((u - 0.3) / 0.7)) * exLen * 0.92;
-    o.position.z += Math.sin(clamp01(u / 0.3) * Math.PI) * exLen * 0.05;
-  }
-  o.position.addScaledVector(tmpV, dist);
-}
-
-function applyExplode(piece, t) {
-  const parts = piece.userData.parts, n = parts.length;
-  parts.forEach((o, i) => animatePart(o, clamp01((t * n - i) / 0.85)));
-}
-const takeApartSecs = (p) => 2.2 * Math.max(1, p.userData.parts.length);
-
 let current = null, currentKey = null;
-function show(k) {
+function show(model, metal) {
+  const k = model ? model + '|' + (metal || '') : null;
   if (k === currentKey) return;
   if (current) current.userData.state.dir = -1;
   currentKey = k;
-  if (!k || k === 'none') { current = null; return; }
-  current = getPiece(k);
-  current.userData.state.dir = 1;
-  if (current.userData.state.t <= 0) current.userData.spinIn = Math.PI * 1.4;
+  if (!model || model === 'none') { current = null; return; }
+  current = getPiece(model, metal);
+  current.userData.state.dir = 1; current.userData.loopT = 0;
   if (!current.parent) stage.add(current);
 }
 
-// ================= scroll / interaction =================
+function pickVariant(sec, k) {
+  const it = ITEMS.find((x) => x.id === sec.id); if (!it) return;
+  const v = it.variants[k];
+  sec.dataset.variant = k; sec.dataset.model = v.model; sec.dataset.metal = v.metal ?? '';
+  sec.querySelectorAll('.var').forEach((b, i) => { b.classList.toggle('on', i === k); b.setAttribute('aria-pressed', String(i === k)); });
+  sec.querySelector('.product').innerHTML = productHTML(v);
+  if (sec === active || inspecting) { show(v.model, v.metal); refreshInspector(); }
+}
+
+/* ======================= scroll + inspector ======================= */
 const sections = [...document.querySelectorAll('[data-model]')];
-let active = null, sectionProgress = 0, side = 'right';
-let inspecting = false, explodeOn = false;
+let active = null, sectionProgress = 0, side = 'right', inspecting = false, explodeOn = false, inspectSec = null;
 const mouse = new THREE.Vector2(), mouseS = new THREE.Vector2();
-addEventListener('pointermove', (e) => { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); });
+addEventListener('pointermove', (e) => mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)));
 
 function pickActive() {
   const mid = innerHeight * 0.5;
@@ -195,57 +211,59 @@ function pickActive() {
   for (const s of sections) { const r = s.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) { found = s; sectionProgress = (mid - r.top) / r.height; break; } }
   if (found !== active) {
     active = found;
-    show(found ? found.dataset.model : null);
+    show(found ? found.dataset.model : null, found?.dataset.metal);
     side = found?.dataset.side || 'right';
-    const nm = found?.dataset.name;
-    $('#hudName').textContent = nm || '';
-    $('#hud').classList.toggle('show', !!nm);
+    $('#hudName').textContent = found?.dataset.name || '';
+    $('#hud').classList.toggle('show', !!found?.dataset.name);
     document.querySelectorAll('.piece').forEach((s) => s.classList.toggle('active', s === found));
   }
   const doc = document.documentElement;
   $('#progress').style.transform = `scaleX(${scrollY / Math.max(1, doc.scrollHeight - innerHeight)})`;
 }
-
-const homeCam = new THREE.Vector3(0, 0, 7);
-function openInspector(k) {
-  const sec = document.getElementById(k); if (sec && sec !== active) sec.scrollIntoView({ behavior: 'instant', block: 'center' });
-  show(sec?.dataset.model || k); inspecting = true; explodeOn = false;
-  $('#explode').textContent = 'Take It Apart'; $('#explode').setAttribute('aria-pressed', 'false');
+function refreshInspector() {
+  if (!inspecting || !current) return;
+  const raw = current.userData.raw, can = canTakeApart(raw);
+  $('#explode').hidden = !can;
+  const it = ITEMS.find((x) => x.id === inspectSec?.id);
+  const v = it ? it.variants[+inspectSec.dataset.variant || 0] : null;
+  $('#insName').textContent = it ? it.type : inspectSec?.dataset.name || '';
+  $('#insSub').textContent = v ? v.product.n.replace(/^Blue Banana /, '') : '';
+  $('#insVariants').innerHTML = it && it.variants.length > 1 ? it.variants.map((x, k) => `<button class="var${k === (+inspectSec.dataset.variant || 0) ? ' on' : ''}" data-ivar="${k}">${esc(x.label)}</button>`).join('') : '';
+}
+$('#insVariants').addEventListener('click', (e) => { const b = e.target.closest('[data-ivar]'); if (b && inspectSec) { pickVariant(inspectSec, +b.dataset.ivar); explodeOn = false; syncExplodeBtn(); } });
+function syncExplodeBtn() { $('#explode').textContent = explodeOn ? 'Put It Back Together' : 'Take It Apart'; $('#explode').setAttribute('aria-pressed', String(explodeOn)); }
+function openInspector(id) {
+  const sec = document.getElementById(id); if (!sec) return;
+  if (sec !== active) sec.scrollIntoView({ behavior: 'instant', block: 'center' });
+  inspectSec = sec; show(sec.dataset.model, sec.dataset.metal);
+  inspecting = true; explodeOn = false; syncExplodeBtn();
   document.body.classList.add('inspecting');
-  $('#insName').textContent = sec?.dataset.name || '';
   $('#inspector').setAttribute('aria-hidden', 'false');
-  controls.enabled = true; controls.autoRotate = true; controls.target.set(0, 0, 0);
-  camera.position.set(0, 0.8, 6.4);
+  controls.enabled = true; controls.autoRotate = true; controls.target.copy(LOOK);
+  camera.position.set(0, 1.25, 6.3);
+  refreshInspector();
   $('#insClose').focus();
 }
 function closeInspector() {
-  inspecting = false; document.body.classList.remove('inspecting');
+  inspecting = false; inspectSec = null; document.body.classList.remove('inspecting');
   $('#inspector').setAttribute('aria-hidden', 'true');
-  controls.enabled = false; camera.position.copy(homeCam); camera.lookAt(0, 0, 0);
+  controls.enabled = false; camera.position.copy(HOME); camera.lookAt(LOOK);
+  active = null; pickActive();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-inspect]'); if (b) openInspector(b.dataset.inspect); });
 $('#insClose').addEventListener('click', closeInspector);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspecting) closeInspector(); });
-$('#explode').addEventListener('click', () => {
-  explodeOn = !explodeOn;
-  $('#explode').textContent = explodeOn ? 'Put It Back Together' : 'Take It Apart';
-  $('#explode').setAttribute('aria-pressed', String(explodeOn));
-});
+$('#explode').addEventListener('click', () => { explodeOn = !explodeOn; syncExplodeBtn(); });
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 $('#wear').addEventListener('input', (e) => setWear(+e.target.value));
 
-// ================= loop =================
+/* ======================= loop ======================= */
 let vw = 0, vh = 0;
-function resize() {
-  vw = innerWidth; vh = innerHeight;
-  renderer.setSize(vw, vh, false);
-  camera.aspect = vw / vh; camera.updateProjectionMatrix();
-}
+function resize() { vw = innerWidth; vh = innerHeight; renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-
 const view = { x: 0, y: 0 };
 const ease = (t) => 1 - Math.pow(1 - t, 3);
-const back = (t) => { const c = 1.6; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const back = (t) => { const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 const clock = new THREE.Clock();
 let first = true;
 
@@ -254,7 +272,6 @@ function frame() {
   if (!inspecting) pickActive();
   mouseS.lerp(mouse, 0.05);
 
-  // where the piece sits on screen
   const wide = vw > 900;
   const tx = inspecting ? 0 : wide ? (side === 'right' ? -vw * 0.2 : vw * 0.2) : 0;
   const ty = inspecting ? 0 : wide ? 0 : vh * 0.17;
@@ -262,49 +279,48 @@ function frame() {
   camera.setViewOffset(vw, vh, view.x, view.y, vw, vh);
 
   for (const p of [...stage.children]) {
-    const st = p.userData.state;
+    const st = p.userData.state, raw = p.userData.raw;
     st.t = THREE.MathUtils.clamp(st.t + st.dir * dt * 1.6, 0, 1);
     if (st.t <= 0 && st.dir < 0) { stage.remove(p); continue; }
     const s = p.userData.norm * (st.dir > 0 ? Math.max(0.0001, back(st.t)) : ease(st.t));
-    p.scale.setScalar(s / (1 + p.userData.ex * 0.35)); // ease back so the parts stay in frame
-    const spinIn = (1 - ease(st.t)) * (st.dir > 0 ? 2.4 : -2.4);
+    p.scale.setScalar(s / (1 + p.userData.ex * 0.35));
+    const spinIn = (1 - ease(st.t)) * (st.dir > 0 ? 2.2 : -2.2);
     if (!inspecting || p !== current) {
       const prog = p === current ? sectionProgress : 0;
-      p.rotation.y = (p.userData.front ? Math.sin(t * 0.45) * 0.75 + prog * 1.2 : t * 0.28 + prog * Math.PI * 1.3) + spinIn + mouseS.x * 0.35;
-      p.rotation.x = 0.22 + p.userData.tilt + Math.sin(t * 0.5) * 0.12 - mouseS.y * 0.25;
-      p.rotation.z = Math.sin(t * 0.33) * 0.05;
-      p.position.y = Math.sin(t * 0.9) * 0.05;
+      p.rotation.y = t * 0.26 + prog * Math.PI * 1.2 + spinIn + mouseS.x * 0.3;
+      p.rotation.x = 0.04 + p.userData.tilt + Math.sin(t * 0.5) * 0.1 - mouseS.y * 0.2;
+      p.rotation.z = Math.sin(t * 0.33) * 0.04;
+      p.position.y = Math.sin(t * 0.9) * 0.04;
     }
-    // take apart / put back together at hand speed
-    const animated = active?.dataset.anim === 'loop' && p === current;
-    const dur = takeApartSecs(p);
+    // demo the mechanism on scroll; the inspector button drives it by hand
+    const isCur = p === current;
+    if (isCur && !inspecting && raw.userData.loop) { p.userData.loopT += dt; raw.userData.loop(p.userData.loopT); if (raw.userData.currentAddon) $('#hudName').textContent = `Add On: ${raw.userData.currentAddon}`; continue; }
+    const dur = takeApartSecs(raw);
     let target = 0;
-    if (inspecting && p === current) target = explodeOn ? 1 : 0;
-    else if (animated) {
-      p.userData.loopT = (p.userData.loopT || 0) + dt;
-      const ph = p.userData.loopT % (dur * 2 + 3);
-      target = ph < dur + 1.5 ? 1 : 0;
-    } else p.userData.loopT = 0;
-    const step = dt / dur;
-    p.userData.ex += THREE.MathUtils.clamp(target - p.userData.ex, -step, step);
-    applyExplode(p, p.userData.ex);
+    if (inspecting && isCur) target = explodeOn ? 1 : 0;
+    else if (isCur && canTakeApart(raw)) {
+      p.userData.loopT += dt;
+      const ph = p.userData.loopT % (dur * 2 + 4.2);
+      target = ph < 1.4 ? 0 : ph < dur + 3.0 ? 1 : 0;
+    }
+    p.userData.ex += THREE.MathUtils.clamp(target - p.userData.ex, -dt / dur, dt / dur);
+    explodeTo(raw, p.userData.ex);
   }
-
-
   if (inspecting) controls.update();
+  renderShadow();
   renderer.render(scene, camera);
   if (first) { first = false; document.body.classList.add('ready'); }
   requestAnimationFrame(frame);
 }
 
 loaderText.textContent = 'Polishing';
-// pre-build the first few so the start is smooth, rest builds lazily
-['hero', 'thread-internal', 'thread-external'].forEach(getPiece);
+getPiece('hero', 'steel');
+applyMetalChoice('asSold'); applyGem('');
 pickActive();
 requestAnimationFrame(frame);
 
-// build the remaining pieces in idle time
-const queue = [...THREADING.map((x) => x.id), ...ITEMS.map((x) => x.id)];
+// warm the rest of the range in idle time so scrolling stays smooth
+const queue = [...THREADING.map((x) => [x.model, x.metal]), ...ITEMS.flatMap((x) => x.variants.map((v) => [v.model, v.metal]))];
 const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
-function warm(dl) { while (queue.length && dl.timeRemaining() > 4) getPiece(queue.shift()); if (queue.length) idle(warm); }
+function warm(dl) { while (queue.length && dl.timeRemaining() > 4) { const [m, mt] = queue.shift(); getPiece(m, mt); } if (queue.length) idle(warm); }
 idle(warm);

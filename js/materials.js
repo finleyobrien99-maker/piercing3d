@@ -1,133 +1,243 @@
 import * as THREE from 'three';
 
-// ---------- Procedural wear: scratches, polish grain, dings ----------
+/* =====================================================================
+   Wear maps: polishing grain, hairline scratches, dings.
+   Shared by every metal so the wear slider affects the whole range.
+   ===================================================================== */
 const S = 1024;
 const roughCanvas = document.createElement('canvas');
 const bumpCanvas = document.createElement('canvas');
 roughCanvas.width = roughCanvas.height = bumpCanvas.width = bumpCanvas.height = S;
-
 export const roughTex = new THREE.CanvasTexture(roughCanvas);
 export const bumpTex = new THREE.CanvasTexture(bumpCanvas);
 for (const t of [roughTex, bumpTex]) {
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 3);
-  t.anisotropy = 8;
-  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
 }
-
 const BASE = 90; // base roughness value in the map (0.353)
 
 function stroke(ctxs, x, y, len, ang, w, bend) {
   const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
-  const cx = (x + x2) / 2 + Math.cos(ang + Math.PI / 2) * bend;
-  const cy = (y + y2) / 2 + Math.sin(ang + Math.PI / 2) * bend;
+  const cx = (x + x2) / 2 + Math.cos(ang + Math.PI / 2) * bend, cy = (y + y2) / 2 + Math.sin(ang + Math.PI / 2) * bend;
   for (const [ctx, style] of ctxs) {
     ctx.strokeStyle = style; ctx.lineWidth = w;
     for (const ox of [0, -S, S]) for (const oy of [0, -S, S]) {
-      if (ox && (x2 > 0 && x2 < S && x > 0 && x < S)) continue;
-      if (oy && (y2 > 0 && y2 < S && y > 0 && y < S)) continue;
-      ctx.beginPath(); ctx.moveTo(x + ox, y + oy);
-      ctx.quadraticCurveTo(cx + ox, cy + oy, x2 + ox, y2 + oy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + ox, y + oy); ctx.quadraticCurveTo(cx + ox, cy + oy, x2 + ox, y2 + oy); ctx.stroke();
     }
   }
 }
-
-export function drawWear(wear = 0.15) {
+export function drawWear(wear = 0.12) {
   const rc = roughCanvas.getContext('2d'), bc = bumpCanvas.getContext('2d');
   rc.fillStyle = `rgb(${BASE},${BASE},${BASE})`; rc.fillRect(0, 0, S, S);
   bc.fillStyle = 'rgb(128,128,128)'; bc.fillRect(0, 0, S, S);
   rc.lineCap = bc.lineCap = 'round';
-  // subtle low-frequency roughness variation (handling, oils)
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 50; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 60 + Math.random() * 220;
-    const g = rc.createRadialGradient(x, y, 0, x, y, r);
-    const v = Math.random() < 0.5 ? '255,255,255' : '0,0,0';
-    g.addColorStop(0, `rgba(${v},${0.025 + wear * 0.03})`); g.addColorStop(1, `rgba(${v},0)`);
+    const g = rc.createRadialGradient(x, y, 0, x, y, r), v = Math.random() < 0.5 ? '255,255,255' : '0,0,0';
+    g.addColorStop(0, `rgba(${v},${0.02 + wear * 0.03})`); g.addColorStop(1, `rgba(${v},0)`);
     rc.fillStyle = g; rc.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // polishing grain: very faint, mostly one direction
-  for (let i = 0; i < 500; i++) {
-    stroke([[rc, `rgba(255,255,255,${0.015 + Math.random() * 0.025})`]],
-      Math.random() * S, Math.random() * S, S * (0.2 + Math.random() * 0.6), (Math.random() - 0.5) * 0.04, 0.5, 0);
-  }
-  // hairline scratches: thin, short-ish, random direction, low contrast
+  for (let i = 0; i < 420; i++) stroke([[rc, `rgba(255,255,255,${0.012 + Math.random() * 0.02})`]], Math.random() * S, Math.random() * S, S * (0.2 + Math.random() * 0.6), (Math.random() - 0.5) * 0.04, 0.5, 0);
   const n = Math.floor(wear * 900);
   for (let i = 0; i < n; i++) {
-    const len = Math.pow(Math.random(), 2.5) * S * 0.18 + 3;
-    const w = 0.3 + Math.random() * 0.5;
-    const al = 0.06 + Math.random() * 0.22;
-    stroke([[rc, `rgba(255,255,255,${al})`], [bc, `rgba(0,0,0,${al * 0.5})`]],
-      Math.random() * S, Math.random() * S, len, Math.random() * Math.PI * 2, w, (Math.random() - 0.5) * len * 0.08);
+    const len = Math.pow(Math.random(), 2.5) * S * 0.18 + 3, al = 0.06 + Math.random() * 0.22;
+    stroke([[rc, `rgba(255,255,255,${al})`], [bc, `rgba(0,0,0,${al * 0.5})`]], Math.random() * S, Math.random() * S, len, Math.random() * Math.PI * 2, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * len * 0.08);
   }
-  // a few deeper marks only when worn
-  for (let i = 0; i < wear * wear * 40; i++) {
-    stroke([[rc, 'rgba(255,255,255,0.35)'], [bc, 'rgba(0,0,0,0.35)']],
-      Math.random() * S, Math.random() * S, 20 + Math.random() * 120, Math.random() * Math.PI * 2, 0.9, (Math.random() - 0.5) * 10);
-  }
+  for (let i = 0; i < wear * wear * 40; i++) stroke([[rc, 'rgba(255,255,255,0.35)'], [bc, 'rgba(0,0,0,0.35)']], Math.random() * S, Math.random() * S, 20 + Math.random() * 120, Math.random() * Math.PI * 2, 0.9, (Math.random() - 0.5) * 10);
   roughTex.needsUpdate = bumpTex.needsUpdate = true;
 }
-drawWear(0.15);
+drawWear(0.12);
 
-// ---------- Finishes ----------
-export const FINISHES = {
-  titanium: { label: 'Titanium', color: 0xc4bfb8, roughness: 0.22, swatch: '#a9a6a1' },
-  chrome: { label: 'Polished steel', color: 0xcfd0d3, roughness: 0.1, swatch: '#d6d7da' },
-  gold: { label: '18k gold', color: 0xf5d18f, roughness: 0.14, swatch: '#d9b46a' },
-  rose: { label: 'Rose gold', color: 0xeec1a6, roughness: 0.14, swatch: '#d7a48b' },
-  black: { label: 'Black PVD', color: 0x38373a, roughness: 0.3, swatch: '#2b2a2d' },
-  rainbow: { label: 'Anodised', color: 0xa9a9ad, roughness: 0.18, irid: 1, swatch: 'linear-gradient(135deg,#b96aa0,#6b62c4,#3e9fc2,#9fc25a)' },
+/* =====================================================================
+   Metals: only what Blue Banana sells (Jewellery Material filter).
+   Colours are measured reflectance (F0) values for each alloy.
+   ===================================================================== */
+export const METALS = {
+  steel:      { label: 'Surgical Steel',     color: '#c9cacc', rough: 0.1,  swatch: '#cfd0d3' },
+  ptitanium:  { label: 'Polished Titanium',  color: '#cbc5bd', rough: 0.07, swatch: '#cdc8c0' },
+  titanium:   { label: 'Titanium',           color: '#bab3aa', rough: 0.2,  swatch: '#b0aaa2' },
+  btitanium:  { label: 'Black Titanium',     color: '#2c2c2f', rough: 0.42, swatch: '#2a2a2d' },
+  pvdblack:   { label: 'Black PVD Steel',    color: '#1d1d20', rough: 0.12, swatch: '#141416' },
+  ctpurple:   { label: 'Coloured Titanium (Purple)',    color: '#6b35d9', rough: 0.09, irid: 0.35, swatch: '#6a35d8' },
+  ctblue:     { label: 'Coloured Titanium (Blue)',      color: '#2e6ae3', rough: 0.09, irid: 0.35, swatch: '#2e6ae3' },
+  ctturq:     { label: 'Coloured Titanium (Turquoise)', color: '#1fb5c2', rough: 0.09, irid: 0.35, swatch: '#1fb5c2' },
+  ctfuchsia:  { label: 'Coloured Titanium (Fuchsia)',   color: '#d8358f', rough: 0.09, irid: 0.35, swatch: '#d8358f' },
+  ctrainbow:  { label: 'Coloured Titanium (Rainbow)',   color: '#b9b4c6', rough: 0.08, rainbow: true, swatch: 'linear-gradient(135deg,#d8358f,#6b35d9,#2e6ae3,#1fb5c2,#d6b23a)' },
+  plasmagold: { label: 'Plasma Gold',        color: '#f2c878', rough: 0.09, swatch: '#e7bb63' },
+  rosegold:   { label: 'Rose Gold',          color: '#eebda3', rough: 0.09, swatch: '#dca288' },
+  gold14:     { label: '14K Gold',           color: '#efd29e', rough: 0.07, swatch: '#e2c389' },
+  wgold14:    { label: '14K White Gold',     color: '#e8e5df', rough: 0.06, swatch: '#e6e3dc' },
+  gold18:     { label: '18K Gold',           color: '#f6cd82', rough: 0.06, swatch: '#ecc06b' },
+  silver:     { label: 'Sterling Silver',    color: '#f3f2ef', rough: 0.09, swatch: '#ecebe8' },
 };
 
-export const MAT = {
-  metal: new THREE.MeshPhysicalMaterial({
-    metalness: 1, roughness: 0.5, roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.12,
-    side: THREE.DoubleSide, envMapIntensity: 1,
-    iridescence: 0, iridescenceIOR: 1.6, iridescenceThicknessRange: [250, 600],
-  }),
-  hole: new THREE.MeshBasicMaterial({ color: 0x030303 }),
-  rubber: new THREE.MeshPhysicalMaterial({ color: 0x0c0c0d, roughness: 0.5, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
-  acrylic: new THREE.MeshPhysicalMaterial({
-    color: 0xb48cff, metalness: 0, roughness: 0.04, transmission: 1, thickness: 5, ior: 1.49,
-    attenuationColor: new THREE.Color(0x8a5cff), attenuationDistance: 16, envMapIntensity: 1, specularIntensity: 1,
-  }),
-  skin: new THREE.MeshPhysicalMaterial({
-    color: 0xf0c2ae, roughness: 0.4, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide,
-  }),
-};
-
-export function setFinish(key) {
-  const f = FINISHES[key];
-  const m = MAT.metal;
-  m.color.set(f.color);
-  m.roughness = f.roughness / (BASE / 255);
-  const ir = f.irid || 0;
-  if ((ir > 0) !== (m.iridescence > 0)) m.needsUpdate = true;
-  m.iridescence = ir * 0.8;
+// rainbow anodising: heat-tint bands along the piece, done with a thin-film thickness map
+function rainbowMapUnused() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 512, 0);
+  [0, 0.18, 0.33, 0.5, 0.66, 0.82, 1].forEach((s, i) => gr.addColorStop(s, `rgb(${[30, 120, 200, 255, 180, 90, 30][i]},0,0)`));
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 64);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
 }
-setFinish('titanium');
+const metalCache = {};
+export function metalMat(key) {
+  if (metalCache[key]) return metalCache[key];
+  const f = METALS[key] || METALS.steel;
+  const m = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(f.color), metalness: 1, roughness: f.rough / (BASE / 255),
+    roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.08, envMapIntensity: 1, side: THREE.DoubleSide,
+  });
+  if (f.irid) { m.iridescence = f.irid; m.iridescenceIOR = 2.0; m.iridescenceThicknessRange = [220, 420]; }
+  if (f.rainbow) { // heat-tinted bands: gold, magenta, purple, blue, teal, flowing across the piece
+    m.color.set('#ffffff'); m.iridescence = 0.3; m.iridescenceIOR = 1.8; m.iridescenceThicknessRange = [250, 450];
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRbPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRbPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRbPos;
+vec3 rb(float t){ t = fract(t); vec3 c0 = vec3(0.86,0.70,0.24), c1 = vec3(0.78,0.22,0.50), c2 = vec3(0.38,0.22,0.80), c3 = vec3(0.18,0.42,0.90), c4 = vec3(0.12,0.72,0.66);
+  float s = t * 5.0; vec3 c = s < 1.0 ? mix(c0,c1,s) : s < 2.0 ? mix(c1,c2,s-1.0) : s < 3.0 ? mix(c2,c3,s-2.0) : s < 4.0 ? mix(c3,c4,s-3.0) : mix(c4,c0,s-4.0);
+  return pow(c, vec3(2.2)); }`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= rb(dot(vRbPos, vec3(0.42, 0.3, 0.12)) * 0.5 + 0.2);');
+    };
+  }
+  m.userData.metalKey = key;
+  return (metalCache[key] = m);
+}
+export function setWear(v) { drawWear(v); for (const m of Object.values(metalCache)) m.bumpScale = 0.04 + v * 0.3; }
 
-export function setWear(v) { drawWear(v); MAT.metal.bumpScale = 0.05 + v * 0.3; }
-
-// ---------- Stones ----------
-export const GEM_COLOURS = {
-  clear: { label: 'Diamond white', hex: '#ffffff' },
-  ruby: { label: 'Ruby', hex: '#c8102e' },
-  sapphire: { label: 'Sapphire', hex: '#1f4fd6' },
-  emerald: { label: 'Emerald', hex: '#0d9a5a' },
-  amethyst: { label: 'Amethyst', hex: '#8c45d6' },
-  aqua: { label: 'Aquamarine', hex: '#86d8ec' },
-  peridot: { label: 'Peridot', hex: '#a2d62c' },
-  citrine: { label: 'Citrine', hex: '#f4a817' },
-  pink: { label: 'Pink', hex: '#f25ca8' },
-  jet: { label: 'Jet', hex: '#121214' },
+// placeholder the models use; swapped for the real metal when a piece is shown
+export const MAT = {
+  metal: new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 1, roughness: 0.2 }),
+  hole: new THREE.MeshBasicMaterial({ color: 0x050505 }),
+  rubber: new THREE.MeshPhysicalMaterial({ color: 0x0c0c0d, roughness: 0.48, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
+  skin: new THREE.MeshPhysicalMaterial({ color: 0xf0c2ae, roughness: 0.45, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
 };
-const ALIAS = { red: 'ruby', blue: 'sapphire', purple: 'amethyst', green: 'emerald', black: 'jet' };
-let envCube = null;
-let gemOverride = null;
+
+/* =====================================================================
+   Non-metal materials Blue Banana sells: acrylic, silicone, wood,
+   BioFlex, Tiger's Eye, Moonstone, Rose Quartz, synthetic opal.
+   ===================================================================== */
+function canvasTex(w, h, draw, srgb = true, repeat = [1, 1]) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const stoneCache = {};
+export function stoneMat(key) {
+  if (stoneCache[key]) return stoneCache[key];
+  let m;
+  switch (key) {
+    case 'rosequartz': {
+      const map = canvasTex(512, 512, (g, w, h) => {
+        g.fillStyle = '#f4c3cf'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 60; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(20, 120); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,240,244,${rnd(0.15, 0.4)})`); gr.addColorStop(1, 'rgba(255,240,244,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      });
+      m = new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.12, transmission: 0.45, thickness: 6, ior: 1.54, attenuationColor: new THREE.Color('#f0a0b6'), attenuationDistance: 10, clearcoat: 1, clearcoatRoughness: 0.05 });
+      break;
+    }
+    case 'tigerseye': {
+      const map = canvasTex(1024, 256, (g, w, h) => {
+        for (let x = 0; x < w; x += 2) {
+          const v = Math.sin(x * 0.045 + Math.sin(x * 0.011) * 3) * 0.5 + 0.5, k = Math.sin(x * 0.17) * 0.5 + 0.5;
+          const r = 70 + v * 150 * (0.6 + 0.4 * k), gg = 40 + v * 105 * (0.6 + 0.4 * k), b = 12 + v * 35;
+          g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`; g.fillRect(x, 0, 2, h);
+        }
+        g.globalAlpha = 0.25; for (let i = 0; i < 300; i++) { g.fillStyle = Math.random() < 0.5 ? '#2a1606' : '#f3c66b'; g.fillRect(rnd(0, w), 0, rnd(1, 3), h); }
+      });
+      m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04, anisotropy: 0.9, sheen: 0.6, sheenColor: new THREE.Color('#ffcf6a'), sheenRoughness: 0.25 });
+      break;
+    }
+    case 'moonstone':
+      m = new THREE.MeshPhysicalMaterial({ color: 0xdfe6f0, roughness: 0.12, transmission: 0.3, thickness: 6, ior: 1.52, attenuationColor: new THREE.Color('#c9d8f2'), attenuationDistance: 8, clearcoat: 1, clearcoatRoughness: 0.03, sheen: 1, sheenColor: new THREE.Color('#5d9bff'), sheenRoughness: 0.28, iridescence: 0.4, iridescenceIOR: 1.25, iridescenceThicknessRange: [300, 520] });
+      break;
+    case 'wood': {
+      const map = canvasTex(512, 512, (g, w, h) => {
+        g.fillStyle = '#d9b98a'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 140; i++) { const y = rnd(0, h); g.strokeStyle = `rgba(${rnd(120, 160) | 0},${rnd(80, 110) | 0},${rnd(40, 60) | 0},${rnd(0.08, 0.3)})`; g.lineWidth = rnd(0.5, 3); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * 0.02 + i) * 4); g.stroke(); }
+      });
+      m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4 });
+      break;
+    }
+    case 'acrylicblack':
+      m = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.49 });
+      break;
+    case 'glitterblue': {
+      // blue acrylic with metal flake: random flake normals catch the light individually
+      const nrm = canvasTex(512, 512, (g, w, h) => {
+        g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9000; i++) { g.fillStyle = `rgb(${rnd(40, 215) | 0},${rnd(40, 215) | 0},${rnd(150, 255) | 0})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+      }, false, [3, 3]);
+      m = new THREE.MeshPhysicalMaterial({ color: 0x1d4fe0, roughness: 0.14, metalness: 0.25, normalMap: nrm, normalScale: new THREE.Vector2(0.9, 0.9), clearcoat: 1, clearcoatRoughness: 0.02, transmission: 0.25, thickness: 4 });
+      break;
+    }
+    case 'clearacrylic':
+      m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.06, transmission: 1, thickness: 0.8, ior: 1.49, attenuationColor: new THREE.Color('#eef6ff'), attenuationDistance: 5 });
+      break;
+    case 'siliconeblack':
+      m = new THREE.MeshPhysicalMaterial({ color: 0x151517, roughness: 0.62, sheen: 0.35, sheenColor: new THREE.Color('#6c6c74'), sheenRoughness: 0.6 });
+      break;
+    case 'siliconepink':
+      m = new THREE.MeshPhysicalMaterial({ color: 0xff2f92, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color('#ffc2df'), sheenRoughness: 0.6 });
+      break;
+    case 'diceblue':
+      m = new THREE.MeshPhysicalMaterial({ color: 0x1e57ea, roughness: 0.08, transmission: 0.55, thickness: 3, ior: 1.49, clearcoat: 1, clearcoatRoughness: 0.02 });
+      break;
+    case 'whitepaint':
+      m = new THREE.MeshPhysicalMaterial({ color: 0xf6f6f6, roughness: 0.35 });
+      break;
+    default:
+      m = new THREE.MeshStandardMaterial({ color: 0xff00ff });
+  }
+  return (stoneCache[key] = m);
+}
+
+// synthetic opal: play-of-colour flecks under a glossy dome
+const opalCache = {};
+export function opalMat(tone = 'white') {
+  if (opalCache[tone]) return opalCache[tone];
+  const base = { white: '#dde8ef', green: '#1f9f97', pink: '#efc2d8' }[tone] || '#dde8ef';
+  const hues = { white: [200, 170, 140, 320, 30, 260], green: [165, 140, 190, 120, 200, 95], pink: [320, 290, 200, 170, 340, 260] }[tone];
+  const map = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1600; i++) {
+      const x = rnd(0, w), y = rnd(0, h), r = 3 + Math.pow(Math.random(), 2) * 26, hue = hues[(Math.random() * hues.length) | 0] + rnd(0, 25);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `hsla(${hue},95%,${tone === 'green' ? 55 : 62}%,${rnd(0.25, 0.7)})`); gr.addColorStop(1, `hsla(${hue},95%,60%,0)`);
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+  return (opalCache[tone] = new THREE.MeshPhysicalMaterial({
+    map, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.45,
+    iridescence: 0.5, iridescenceIOR: 1.4, iridescenceThicknessRange: [250, 650], sheen: 0.5, sheenColor: new THREE.Color('#a8dcff'), sheenRoughness: 0.4,
+  }));
+}
+
+/* =====================================================================
+   Stones: Blue Banana's own crystal colour names, traced brilliant shader.
+   ===================================================================== */
+export const GEM_COLOURS = {
+  crystal:   { label: 'Crystal', hex: '#ffffff' },
+  ab:        { label: 'Aurora Borealis', hex: '#ffffff', ab: true },
+  siam:      { label: 'Siam', hex: '#a3102a' },
+  rose:      { label: 'Rose', hex: '#f0699a' },
+  lightrose: { label: 'Light Rose', hex: '#f7b8cb' },
+  fuchsia:   { label: 'Fuchsia', hex: '#df1f7c' },
+  amethyst:  { label: 'Amethyst', hex: '#8b4fd2' },
+  tanzanite: { label: 'Tanzanite', hex: '#6a5bd8' },
+  sapphire:  { label: 'Sapphire', hex: '#1f4fd6' },
+  capri:     { label: 'Capri', hex: '#1e8fe2' },
+  aqua:      { label: 'Aqua', hex: '#86d8ec' },
+  zircon:    { label: 'Zircon', hex: '#1fb4c9' },
+  peridot:   { label: 'Peridot', hex: '#a2d62c' },
+  emerald:   { label: 'Emerald', hex: '#0d9a5a' },
+  jet:       { label: 'Jet', hex: '#121214' },
+};
+let envCube = null, gemOverride = null;
 const gemCache = {}, gemMats = [];
 
 const GEM_VS = `
-attribute vec2 gemS;            // stone radius, horizontal stretch of the cut
+attribute vec2 gemS;
 varying vec3 vN; varying vec3 vP; varying vec3 vLP; varying vec3 vLV; varying vec3 vLN;
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -137,9 +247,8 @@ void main(){
   vLP = position / sc; vLV = (position - camL) / sc; vLN = normalize(normal * sc);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
-// Traced brilliant: refract in through the real facet, reflect twice off the cone-shaped pavilion
-// (8 mains + 16 lower-girdle facets, total internal reflection), exit through the table or crown facet.
-// Three IORs give dispersion ("fire"); colour is absorbed along the path; Fresnel reflection on top.
+// Light refracts in through the real facet, reflects twice off the pavilion cone
+// (8 mains + 16 lower-girdle facets), exits through table or crown; 3 IORs = fire.
 const GEM_FS = `
 uniform samplerCube envMap; uniform vec3 tint; uniform float ior; uniform float disp; uniform float ab; uniform float bright;
 uniform mat4 modelMatrix;
@@ -167,125 +276,97 @@ vec3 trace(vec3 p, vec3 v, vec3 N, float eta){
   vec3 d = refract(v, N, 1.0 / eta);
   if (dot(d, d) < 1e-4) d = reflect(v, N);
   for (int k = 0; k < 2; k++) {
-    float t = hitCone(p, d);
-    if (t < 0.0) break;
+    float t = hitCone(p, d); if (t < 0.0) break;
     p += d * t;
     bool lower = length(p.xz) > 0.62;
-    vec3 n = facetN(p, lower ? 16.0 : 8.0, lower ? 0.25 : 0.0);
-    d = reflect(d, n);
+    d = reflect(d, facetN(p, lower ? 16.0 : 8.0, lower ? 0.25 : 0.0));
     if (d.y > 0.0) break;
   }
   float t = (0.3 - p.y) / max(d.y, 1e-3);
-  vec3 q = p + d * max(t, 0.0);
-  vec3 ne = vec3(0.0, 1.0, 0.0);
+  vec3 q = p + d * max(t, 0.0), ne = vec3(0.0, 1.0, 0.0);
   if (length(q.xz) > 0.56) { float st = 6.2831853 / 16.0, phi = atan(q.z, q.x); phi = (floor(phi / st) + 0.5) * st; ne = normalize(vec3(cos(phi) * 0.55, 0.83, sin(phi) * 0.55)); }
   vec3 o = refract(d, -ne, eta);
   if (dot(o, o) < 1e-4) o = reflect(d, -ne);
   return normalize(mat3(modelMatrix) * o);
 }
 void main(){
-  vec3 V = normalize(vP - cameraPosition);
-  vec3 N = normalize(vN);
+  vec3 V = normalize(vP - cameraPosition), N = normalize(vN);
   vec3 lv = normalize(vLV), ln = normalize(vLN);
   float c = clamp(dot(-V, N), 0.0, 1.0);
   float f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
   float F = f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
   vec3 R = env(reflect(V, N));
   R *= mix(vec3(1.0), 0.55 + 0.45 * cos(6.2832 * (c * 1.7 + vec3(0.0, 0.33, 0.67))), ab);
-  vec3 body = vec3(env(trace(vLP, lv, ln, ior * (1.0 - disp))).r,
-                   env(trace(vLP, lv, ln, ior)).g,
-                   env(trace(vLP, lv, ln, ior * (1.0 + disp))).b);
+  vec3 body = vec3(env(trace(vLP, lv, ln, ior * (1.0 - disp))).r, env(trace(vLP, lv, ln, ior)).g, env(trace(vLP, lv, ln, ior * (1.0 + disp))).b);
+  body *= mix(vec3(1.0), 0.6 + 0.4 * cos(6.2832 * (dot(ln, vec3(0.7, 0.3, 0.5)) * 2.0 + vec3(0.0, 0.33, 0.67))), ab * 0.5);
   body *= tint * mix(vec3(1.0), tint, 0.5);
-  vec3 col = mix(body * bright, R, F);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(mix(body * bright, R, F), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export function gemMat(c = 'clear') {
+export function gemMat(c = 'crystal') {
+  if (c === 'clear') c = 'crystal';
+  if (c === 'aurora') c = 'ab';
   if (gemCache[c]) return gemCache[c];
-  const ab = c === 'aurora', key = ab ? 'clear' : (ALIAS[c] || c);
+  const def = GEM_COLOURS[c] || GEM_COLOURS.crystal;
   const m = new THREE.ShaderMaterial({
     uniforms: {
-      envMap: { value: envCube }, tint: { value: new THREE.Color(GEM_COLOURS[gemOverride || key].hex) },
-      ior: { value: 2.17 }, disp: { value: 0.022 }, ab: { value: ab ? 0.85 : 0 }, bright: { value: 1.6 },
+      envMap: { value: envCube }, tint: { value: new THREE.Color(GEM_COLOURS[gemOverride || c]?.hex || def.hex) },
+      ior: { value: 2.17 }, disp: { value: 0.022 }, ab: { value: def.ab ? 0.85 : 0 }, bright: { value: 1.25 },
     },
     vertexShader: GEM_VS, fragmentShader: GEM_FS,
   });
-  m.userData.key = key; gemMats.push(m);
+  m.userData.key = c; gemMats.push(m);
   return (gemCache[c] = m);
-}
-export function gemMesh(geo, c) {
-  if (c === 'opal') return new THREE.Mesh(geo, opalMat());
-  return new THREE.Mesh(geo, gemMat(c));
 }
 export function setGemColour(k) {
   gemOverride = k || null;
-  for (const m of gemMats) m.uniforms.tint.value.set(GEM_COLOURS[gemOverride || m.userData.key].hex);
-}
-
-// White opal cabochon: play-of-colour flecks under a glossy dome
-let _opal = null;
-export function opalMat() {
-  if (_opal) return _opal;
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d9e6ee'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1400; i++) {
-    const x = Math.random() * 512, y = Math.random() * 512, r = 3 + Math.pow(Math.random(), 2) * 26;
-    const hue = [200, 170, 140, 320, 30, 260][(Math.random() * 6) | 0] + Math.random() * 30;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, `hsla(${hue},95%,62%,${0.25 + Math.random() * 0.45})`); gr.addColorStop(1, `hsla(${hue},95%,62%,0)`);
-    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  for (const m of gemMats) {
+    const key = gemOverride || m.userData.key;
+    m.uniforms.tint.value.set(GEM_COLOURS[key].hex);
+    m.uniforms.ab.value = GEM_COLOURS[key].ab ? 0.85 : 0;
   }
-  g.fillStyle = 'rgba(235,242,248,0.25)'; g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  _opal = new THREE.MeshPhysicalMaterial({
-    map: t, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.45,
-    iridescence: 0.55, iridescenceIOR: 1.4, iridescenceThicknessRange: [250, 650],
-    sheen: 0.6, sheenColor: new THREE.Color(0xa8dcff), sheenRoughness: 0.4,
-  });
-  return _opal;
 }
+export function gemMesh(geo, c) { return new THREE.Mesh(geo, gemMat(c)); }
 
-// ---------- Environment: photographed studio HDRI (Poly Haven "Studio Small 03", CC0) ----------
+/* =====================================================================
+   Jewellery lightbox: white sweep, two softboxes, black flags.
+   This is how product shots on a white page get their contrast lines.
+   ===================================================================== */
+export function buildLightbox() {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(60, 64, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; void main(){
+      float h = vP.y;
+      vec3 c = mix(vec3(0.55, 0.55, 0.56), vec3(1.05, 1.04, 1.02), smoothstep(-0.55, 0.65, h));
+      c *= 0.9 + 0.1 * smoothstep(-1.0, 1.0, vP.z);
+      gl_FragColor = vec4(c, 1.0); }`,
+  })));
+  const panel = (w, h, pos, col) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); return m;
+  };
+  const bright = (k) => new THREE.Color(1, 1, 1).multiplyScalar(k);
+  panel(26, 12, [4, 26, 14], bright(3.2));          // overhead softbox, slightly front
+  panel(5, 34, [-27, 3, 8], bright(2.6));            // left strip
+  panel(5, 34, [26, 0, -10], bright(2.2));           // right strip, behind
+  panel(12, 40, [-18, 0, -26], new THREE.Color(0.012, 0.012, 0.014)); // black flags give the dark edge lines
+  panel(10, 40, [28, 2, 12], new THREE.Color(0.02, 0.02, 0.022));
+  panel(60, 6, [0, -16, 30], new THREE.Color(0.05, 0.05, 0.055));     // dark bench edge in front
+  panel(8, 8, [-10, 12, 30], bright(1.6));                             // small fill card
+  return s;
+}
 export async function loadEnvironment(renderer) {
+  const scene = buildLightbox();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let tex;
-  try {
-    const { RGBELoader } = await import('three/addons/loaders/RGBELoader.js');
-    const hdr = await new RGBELoader().loadAsync('assets/studio.hdr');
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    tex = pmrem.fromEquirectangular(hdr).texture;
-    envCube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType }).fromEquirectangularTexture(renderer, hdr).texture;
-    hdr.dispose();
-  } catch (e) {
-    console.warn('HDRI failed, using RoomEnvironment', e);
-    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
-    const room = new RoomEnvironment();
-    tex = pmrem.fromScene(room, 0.04).texture;
-    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-    new THREE.CubeCamera(0.1, 100, rt).update(renderer, room);
-    envCube = rt.texture;
-  }
+  const tex = pmrem.fromScene(scene, 0.01).texture;
   pmrem.dispose();
+  const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(0.1, 100, rt).update(renderer, scene);
+  envCube = rt.texture;
   for (const m of gemMats) m.uniforms.envMap.value = envCube;
   return tex;
-}
-
-export function makeSparkTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.08, 'rgba(255,255,255,0.8)');
-  grd.addColorStop(0.25, 'rgba(255,255,255,0.12)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  g.globalCompositeOperation = 'lighter';
-  for (const [w, h] of [[128, 3], [3, 128], [60, 2], [2, 60]]) {
-    const lg = g.createLinearGradient(64 - w / 2, 64 - h / 2, 64 + w / 2, 64 + h / 2);
-    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,1)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.save(); if (w === 60 || w === 2) { g.translate(64, 64); g.rotate(Math.PI / 4); g.translate(-64, -64); }
-    g.fillStyle = lg; g.fillRect(64 - w / 2, 64 - h / 2, w, h); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
