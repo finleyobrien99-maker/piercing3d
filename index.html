@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metal Anatomy: a 3D field guide to piercing jewellery</title>
+<meta name="description" content="Every bar, ring, plug and top, rebuilt in scratched, glinting 3D chrome. Threaded, threadless and everything in between.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div id="progress" aria-hidden="true"></div>
+
+<div id="loader" role="status"><div class="ld-mark">M/A</div><div id="loaderText">Loading metal</div><div class="ld-bar"><i></i></div></div>
+
+<header class="nav">
+  <a href="#top" class="logo">METAL<span>/</span>ANATOMY</a>
+  <nav>
+    <a href="#fastening">Fastening</a>
+    <a href="#catalogue-start">Catalogue</a>
+    <a href="#locations">By piercing</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero piece" id="top" data-model="hero" data-side="right" data-anim="loop">
+    <div class="card hero-card">
+      <p class="kicker">A 3D field guide to body jewellery</p>
+      <h1>Metal<br><span class="outline">Anatomy</span></h1>
+      <p class="lede">Every bar, ring, plug and top in the piercing range, rebuilt in scratched, glinting chrome. Scroll and it comes apart in your hands.</p>
+      <div class="cta">
+        <a href="#fastening" class="btn primary">Start scrolling ↓</a>
+        <button class="btn" data-inspect="top">Inspect this one</button>
+      </div>
+      <div class="hero-stats">
+        <div><b>23</b><span>jewellery types</span></div>
+        <div><b>3</b><span>ways to fasten</span></div>
+        <div><b>6</b><span>metal finishes</span></div>
+      </div>
+    </div>
+    <div class="scrollcue" aria-hidden="true"><span></span></div>
+  </section>
+
+  <div id="marquee" class="marquee" aria-hidden="true"></div>
+
+  <section class="chapter" id="fastening" data-model="none">
+    <p class="kicker">Chapter one</p>
+    <h2>Three ways<br>to <span class="outline">hold on</span></h2>
+    <p class="lede">Before you pick a shape, pick how it stays on. Internal, external or threadless. It's the difference between a smooth swap and a scrape.</p>
+  </section>
+
+  <div id="threading"></div>
+
+  <section class="chapter" id="catalogue-start" data-model="none">
+    <p class="kicker">Chapter two</p>
+    <h2>The <span class="outline">catalogue</span></h2>
+    <p class="lede">23 types. Barbells, studs, rings, surface work and stretched pieces. Hit <em>Inspect in 3D</em> on any of them to spin it, swap the metal, scuff it up and take it apart.</p>
+  </section>
+
+  <div id="catalogue"></div>
+
+  <section class="locations" id="locations" data-model="none">
+    <p class="kicker">Chapter three</p>
+    <h2>What fits <span class="outline">where</span></h2>
+    <p class="lede">Pick a piercing and see which pieces go in it.</p>
+    <div class="loc-wrap">
+      <div id="locGrid" class="loc-grid"></div>
+      <div id="locOut" class="loc-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <footer class="foot" data-model="none">
+    <div class="big">METAL<span>/</span>ANATOMY</div>
+    <p>A concept by Fin. Jewellery types based on the piercing range at <a href="https://www.bluebanana.com/en_GB/section/types-of-body-jewellery" target="_blank" rel="noopener">bluebanana.com</a>. Every model is built from code: no photos, no downloads.</p>
+    <p class="small">Built with three.js. Sizes are typical ranges, so always check with your piercer.</p>
+  </footer>
+</main>
+
+<aside id="dock" class="dock" aria-label="Metal finish">
+  <span class="lbl">Finish</span><div id="dockSwatches" class="swatches"></div><span id="dockLabel" class="dock-label"></span>
+</aside>
+<div id="hud" class="hud" aria-hidden="true"><span class="hud-dot"></span><span id="hudName"></span></div>
+
+<div id="inspector" class="inspector" aria-hidden="true" role="dialog" aria-label="3D inspector">
+  <div class="ins-top"><div><p class="kicker">Inspecting</p><h3 id="insName"></h3></div><button id="insClose" class="btn">Close ✕</button></div>
+  <div class="ins-bottom">
+    <div class="ctrl"><span class="lbl">Metal</span><div id="insFinish" class="swatches"></div></div>
+    <label class="ctrl"><span class="lbl">Wear and scratches</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.45"></label>
+    <button id="explode" class="btn primary" aria-pressed="false">Take it apart</button>
+    <p class="hint">Drag to spin · scroll to zoom · Esc to close</p>
+  </div>
+</div>
+
+<noscript><p style="padding:2rem;color:#fff">This one needs JavaScript and WebGL. Sorry.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
