@@ -47,7 +47,8 @@ export const ITEMS = [
     how: 'The top ball unscrews and the bottom stays welded on.',
     variants: [
       { label: 'Double Jewelled', model: 'navel-double', metal: 'ptitanium', product: P('Blue Banana Polished Titanium Externally Threaded Double Jewelled Navel Bar (Pink)', '£3.99', 'blue-banana-polished-titanium-1-6mm-rose-double-jewelled-navel-bar') },
-      { label: 'Stars Drop', model: 'navel-stars', metal: 'steel', product: P('Blue Banana Surgical Steel Externally Threaded Stars Drop Navel Bar (Crystal)', '£2.99', 'crystal-stars-drop-navel-bar') }] },
+      { label: 'Stars Drop', model: 'navel-stars', metal: 'steel', product: P('Blue Banana Surgical Steel Externally Threaded Stars Drop Navel Bar (Crystal)', '£2.99', 'crystal-stars-drop-navel-bar') },
+      { label: 'Crystal Cross', model: 'navel-cross', metal: 'steel', product: P('Blue Banana Surgical Steel Externally Threaded Cross Navel Bar (Crystal)', '£3.99', 'crystal-cross-navel-bar') }] },
   { id: 'nipple-bar', type: 'Nipple Bar', group: 'Barbells', gauge: '1.6mm', size: '12–16mm long', fits: ['Nipple'],
     desc: 'A straight barbell with claw-set cubic zirconia on both ends. Threadless, so there are no threads to snag on the way through.',
     how: 'Each end pulls straight out of the hollow bar.',

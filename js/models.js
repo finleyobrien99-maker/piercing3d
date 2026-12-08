@@ -437,6 +437,59 @@ function hangFrom(root, pivotPos) {
   return pivot;
 }
 
+
+/* Pave cross: a Gothic cross whose four arms flare into pointed diamond ends, polished, with crystals set
+   single file down the shaft and in pairs at each end. Faces +Z, top tip at y = 0. */
+function paveCross(color = 'crystal') {
+  const s = 1.35, t = 2.5, arms = [[V(1, 0, 0), 6.6], [V(0, 1, 0), 7.6], [V(-1, 0, 0), 6.6], [V(0, -1, 0), 14]];
+  const sh = new THREE.Shape(), P = (d, n, a, b) => [d.x * a + n.x * b, d.y * a + n.y * b];
+  arms.forEach(([d, L], i) => {
+    const n = V(-d.y, d.x, 0);
+    const c1 = P(d, n, s, -s); i ? sh.lineTo(...c1) : sh.moveTo(...c1);
+    sh.lineTo(...P(d, n, L - 3.9, -s));
+    sh.quadraticCurveTo(...P(d, n, L - 2.8, -s), ...P(d, n, L - 2.45, -t)); // shaft flares into the diamond end
+    sh.lineTo(...P(d, n, L, 0));
+    sh.lineTo(...P(d, n, L - 2.45, t));
+    sh.quadraticCurveTo(...P(d, n, L - 2.8, s), ...P(d, n, L - 3.9, s));
+  });
+  sh.closePath();
+  const depth = 0.6, bevel = 0.34, top = depth + bevel * 2;
+  const grp = new THREE.Group(); grp.add(puffed(sh, depth, bevel));
+  const spots = [[0, 0, 2.05]];
+  for (const [d, L] of arms) {
+    const n = V(-d.y, d.x, 0), a0 = 2.05, a1 = L - 4.0, k = Math.floor((a1 - a0) / 1.95) + 1;
+    for (let i = 0; i < k; i++) { const a = k === 1 ? (a0 + a1) / 2 : a0 + (i * (a1 - a0)) / (k - 1); spots.push([...P(d, n, a, 0), 1.95]); }
+    spots.push([...P(d, n, L - 2.5, -1.15), 1.6], [...P(d, n, L - 2.5, 1.15), 1.6], [...P(d, n, L - 1.12, 0), 1.45]);
+  }
+  for (const [x, y, dd] of spots) { // shape (x, y) sits at (x, top, -y) on the face
+    const k = new THREE.Group(); k.position.set(x, top - dd * 0.06, -y);
+    k.add(gemMesh(gemGeo(dd, 'round'), color));
+    const lip = M(new THREE.TorusGeometry(dd * 0.53, dd * 0.07, 10, 32)); lip.rotation.x = PI / 2; lip.position.y = dd * 0.02; k.add(lip);
+    grp.add(k);
+  }
+  grp.rotation.x = PI / 2; // stand it up facing the camera
+  const out = new THREE.Group(); out.add(grp);
+  grp.position.set(0, -7.6, -top / 2); // top tip at y = 0, thickness centred on z = 0
+  return out;
+}
+
+/* Surgical steel externally threaded Cross Navel Bar (Crystal), 1.6 x 10mm: a jewelled top ball that unscrews,
+   a big jewelled bottom ball welded on, and the pave cross on an eyelet and open jump ring. */
+B['navel-cross'] = () => {
+  const R = 9, span = 10 / 9, g = 1.6;
+  const { grp, curve } = arcBar(R, PI - span, span, g,
+    { head: 'gemball', d: 5, fasten: 'external', color: 'crystal', face: true, stone: 3.2 },
+    { head: 'gemball', d: 8, fasten: 'weld', color: 'crystal', face: true, stone: 5.4 });
+  const end = curve.getPoint(1), dir = curve.getTangent(1).normalize();
+  const eye = M(new THREE.TorusGeometry(0.5, 0.17, 12, 28)); eye.rotation.y = PI / 2; // welded tab under the ball, side on
+  eye.position.copy(end).addScaledVector(dir, 4 * 0.95 + 4 - 0.15 + 0.45); grp.add(eye);
+  const pivot = hangFrom(grp, eye.position.clone());
+  const jump = M(new THREE.TorusGeometry(0.95, 0.16, 12, 40, PI * 2 - 0.3)); jump.rotation.z = -PI / 2 + 0.15 + PI; // open jump ring, gap at the side
+  jump.position.set(0, -0.85, 0); pivot.add(jump);
+  const bail = M(new THREE.TorusGeometry(0.6, 0.17, 12, 28)); bail.rotation.y = PI / 2; bail.position.set(0, -2.1, 0); pivot.add(bail);
+  const cross = paveCross('crystal'); cross.position.y = -2.67; pivot.add(cross);
+  return grp;
+};
 B['nipple-cz'] = () => straightBar(14, 1.6, { head: 'prong', d: 5, fasten: 'threadless', color: 'crystal' }, { head: 'prong', d: 5, fasten: 'threadless', color: 'crystal' });
 B['staple'] = () => {
   const grp = new THREE.Group(), g = 1.6, w = 12, h = 6, rr = 3;
