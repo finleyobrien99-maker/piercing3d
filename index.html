@@ -1,14 +1,18 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en-GB" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Metal Anatomy: a 3D field guide to piercing jewellery</title>
-<meta name="description" content="Every bar, ring, plug and top, rebuilt in scratched, glinting 3D chrome. Threaded, threadless and everything in between.">
+<title>Piercing Jewellery In 3D | Blue Banana</title>
+<meta name="description" content="Every bar, ring, plug and top in the piercing jewellery range, rebuilt in 3D. See how threaded, threadless and hinged jewellery works.">
+<meta name="theme-color" content="#1d1c1b">
+<!-- Preview build: remove noindex at go-live -->
+<meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@800&family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = 'js';</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,76 +21,131 @@
 </script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip To Content</a>
 <canvas id="gl" aria-hidden="true"></canvas>
-<div class="vignette" aria-hidden="true"></div>
-<div class="grain" aria-hidden="true"></div>
 <div id="progress" aria-hidden="true"></div>
 
-<div id="loader" role="status"><div class="ld-mark">M/A</div><div id="loaderText">Loading metal</div><div class="ld-bar"><i></i></div></div>
+<div id="loader" role="status"><img class="ld-logo" src="assets/blue-banana-logo.png" alt="Blue Banana"><div id="loaderText">Loading</div><div class="ld-bar"><i></i></div></div>
 
-<header class="nav">
-  <a href="#top" class="logo">METAL<span>/</span>ANATOMY</a>
-  <nav>
-    <a href="#fastening">Fastening</a>
-    <a href="#catalogue-start">Catalogue</a>
-    <a href="#locations">By piercing</a>
+<header class="site-header" id="site-header">
+  <div class="site-header__bar">
+    <div class="site-header__left">
+      <a class="util-link" href="https://www.bluebanana.com/en_GB/section/body-jewellery">Shop Piercing Jewellery</a>
+      <a class="util-link" href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Aftercare</a>
+    </div>
+    <a class="logo" href="#top" aria-label="Blue Banana, back to top">
+      <img src="assets/blue-banana-logo.png" alt="Blue Banana">
+      <span>Piercing Jewellery In 3D</span>
+    </a>
+    <div class="site-header__right">
+      <a class="util-link" href="https://www.bluebanana.com/en_GB/store-locator">Store Locator</a>
+      <a class="btn-loyal" href="https://www.bluebanana.com/en_GB/section/body-jewellery">Get Pierced</a>
+    </div>
+  </div>
+  <nav class="main-nav" aria-label="Guide sections">
+    <ul>
+      <li><a href="#fastening">Fastenings</a></li>
+      <li><a href="#straight-barbell">Barbells</a></li>
+      <li><a href="#labret">Studs</a></li>
+      <li><a href="#bcr">Rings</a></li>
+      <li><a href="#threadless-top">Tops</a></li>
+      <li><a href="#dermal">Surface</a></li>
+      <li><a href="#plug">Stretched</a></li>
+      <li><a href="#locations">What Fits Where</a></li>
+    </ul>
   </nav>
 </header>
 
-<main>
+<div class="promo-bar"><p><strong>23 Jewellery Types</strong> In 3D: Spin Them, Swap The Metal, <strong>Take Them Apart</strong></p></div>
+
+<main id="main">
   <section class="hero piece" id="top" data-model="hero" data-side="right" data-anim="loop">
     <div class="card hero-card">
-      <p class="kicker">A 3D field guide to body jewellery</p>
-      <h1>Metal<br><span class="outline">Anatomy</span></h1>
-      <p class="lede">Every bar, ring, plug and top in the piercing range, rebuilt in scratched, glinting chrome. Scroll and it comes apart in your hands.</p>
+      <p class="label">Piercing Jewellery Guide</p>
+      <h1 class="section-title">Every Piece,<span>Up Close</span></h1>
+      <p class="sub">Every bar, ring, plug and top in the piercing jewellery range, rebuilt in 3D. See how it fastens, what it fits and how it comes apart.</p>
       <div class="cta">
-        <a href="#fastening" class="btn primary">Start scrolling ↓</a>
-        <button class="btn" data-inspect="top">Inspect this one</button>
+        <a href="#fastening" class="btn btn--dark btn--wide">Start Exploring</a>
+        <button class="btn btn--light" data-inspect="top">Inspect This One</button>
       </div>
       <div class="hero-stats">
-        <div><b>23</b><span>jewellery types</span></div>
-        <div><b>3</b><span>ways to fasten</span></div>
-        <div><b>6</b><span>metal finishes</span></div>
-        <div><b>8</b><span>stone cuts</span></div>
+        <div><b>23</b><span>Jewellery Types</span></div>
+        <div><b>3</b><span>Fastenings</span></div>
+        <div><b>6</b><span>Metals</span></div>
+        <div><b>8</b><span>Stone Cuts</span></div>
       </div>
     </div>
-    <div class="scrollcue" aria-hidden="true"><span></span></div>
   </section>
 
   <div id="marquee" class="marquee" aria-hidden="true"></div>
 
   <section class="chapter" id="fastening" data-model="none">
-    <p class="kicker">Chapter one</p>
-    <h2>Three ways<br>to <span class="outline">hold on</span></h2>
-    <p class="lede">Before you pick a shape, pick how it stays on. Internal, external or threadless. It's the difference between a smooth swap and a scrape.</p>
+    <p class="label">Part One</p>
+    <h2 class="section-title">How It Fastens</h2>
+    <p class="sub">Internal, external or threadless. Pick the fastening before the style. It's the difference between a smooth swap and a scrape.</p>
   </section>
 
   <div id="threading"></div>
 
   <section class="chapter" id="catalogue-start" data-model="none">
-    <p class="kicker">Chapter two</p>
-    <h2>The <span class="outline">catalogue</span></h2>
-    <p class="lede">23 types. Barbells, studs, rings, surface work and stretched pieces. Hit <em>Inspect in 3D</em> on any of them to spin it, swap the metal, scuff it up and take it apart.</p>
+    <p class="label">Part Two</p>
+    <h2 class="section-title">The Full Range</h2>
+    <p class="sub">Barbells, studs, rings, tops, surface and stretched pieces. Hit Inspect In 3D on any of them to spin it, change the metal and stones, and take it apart.</p>
   </section>
 
   <div id="catalogue"></div>
 
   <section class="locations" id="locations" data-model="none">
-    <p class="kicker">Chapter three</p>
-    <h2>What fits <span class="outline">where</span></h2>
-    <p class="lede">Pick a piercing and see which pieces go in it.</p>
+    <p class="label">Part Three</p>
+    <h2 class="section-title">What Fits Where</h2>
+    <p class="sub">Pick a piercing to see which jewellery goes in it.</p>
     <div class="loc-wrap">
       <div id="locGrid" class="loc-grid"></div>
       <div id="locOut" class="loc-out" aria-live="polite"></div>
     </div>
   </section>
-
-  <footer class="foot" data-model="none">
-    <div class="big">METAL<span>/</span>ANATOMY</div>
-    <p>A concept by Fin. Jewellery types based on the piercing range at <a href="https://www.bluebanana.com/en_GB/section/types-of-body-jewellery" target="_blank" rel="noopener">bluebanana.com</a>. Every model is built from code: no photos, no downloads.</p>
-    <p class="small">Built with three.js. Sizes are typical ranges, so always check with your piercer.</p>
-  </footer>
 </main>
+
+<footer class="site-footer" data-model="none">
+  <div class="site-footer__cols">
+    <section>
+      <h2 class="footer-col__heading">Shop Piercing</h2>
+      <ul class="footer-col__links">
+        <li><a href="https://www.bluebanana.com/en_GB/section/ear-piercing-jewellery">Ear Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/nose-piercing-jewellery">Nose Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/lip-piercing-jewellery">Lip Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/navel-piercing-jewellery">Navel Piercing Jewellery</a></li>
+      </ul>
+    </section>
+    <section>
+      <h2 class="footer-col__heading">More Piercing</h2>
+      <ul class="footer-col__links">
+        <li><a href="https://www.bluebanana.com/en_GB/section/facial-piercing-jewellery">Facial Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/nipple-piercing-jewellery">Nipple Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/genital-piercing-jewellery">Genital Piercing Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Piercing Aftercare</a></li>
+      </ul>
+    </section>
+    <section>
+      <h2 class="footer-col__heading">This Guide</h2>
+      <ul class="footer-col__links">
+        <li><a href="#fastening">How It Fastens</a></li>
+        <li><a href="#catalogue-start">The Full Range</a></li>
+        <li><a href="#locations">What Fits Where</a></li>
+      </ul>
+    </section>
+    <section>
+      <h2 class="footer-col__heading">Site Information</h2>
+      <ul class="footer-col__links">
+        <li><a href="https://www.bluebanana.com/en_GB/store-locator">Store Locator</a></li>
+        <li><a href="https://www.bluebanana.com/en_GB/section/types-of-body-jewellery">Types Of Body Jewellery</a></li>
+        <li><a href="https://www.bluebanana.com/">Blue Banana Home</a></li>
+      </ul>
+    </section>
+  </div>
+  <p class="footer-note">Concept build by Fin. Every model is made in code. Sizes are typical ranges, not product specs, so always check with your piercer. Stock counts were taken from bluebanana.com in December 2026.</p>
+  <p class="site-footer__copy">© 2026 - Blue Banana</p>
+</footer>
 
 <aside id="dock" class="dock" aria-label="Metal and stones">
   <span class="lbl">Metal</span><div id="dockSwatches" class="swatches"></div>
@@ -97,17 +156,17 @@
 <div id="hud" class="hud" aria-hidden="true"><span class="hud-dot"></span><span id="hudName"></span></div>
 
 <div id="inspector" class="inspector" aria-hidden="true" role="dialog" aria-label="3D inspector">
-  <div class="ins-top"><div><p class="kicker">Inspecting</p><h3 id="insName"></h3></div><button id="insClose" class="btn">Close ✕</button></div>
+  <div class="ins-top"><div><p class="label">Inspecting</p><h3 id="insName" class="section-title"></h3></div><button id="insClose" class="btn btn--dark">Close</button></div>
   <div class="ins-bottom">
     <div class="ctrl"><span class="lbl">Metal</span><div id="insFinish" class="swatches"></div></div>
     <div class="ctrl"><span class="lbl">Stones</span><div id="insGems" class="swatches gems"></div></div>
-    <label class="ctrl"><span class="lbl">Wear and scratches</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.15"></label>
-    <button id="explode" class="btn primary" aria-pressed="false">Take it apart</button>
-    <p class="hint">Drag to spin · scroll to zoom · Esc to close</p>
+    <label class="ctrl"><span class="lbl">Wear</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.15"></label>
+    <button id="explode" class="btn btn--yellow" aria-pressed="false">Take It Apart</button>
+    <p class="hint">Drag to spin, scroll to zoom, Esc to close</p>
   </div>
 </div>
 
-<noscript><p style="padding:2rem;color:#fff">This one needs JavaScript and WebGL. Sorry.</p></noscript>
+<noscript><p style="padding:2rem">This guide needs JavaScript and WebGL to show the 3D models.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

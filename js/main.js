@@ -18,11 +18,11 @@ $('#threading').innerHTML = THREADING.map((t, i) => `
     <div class="ghost" aria-hidden="true">${esc(t.name.split(' ')[0])}</div>
     <div class="card">
       <div class="meta"><span>${esc(t.kicker)}</span><span class="dot"></span><span>How it fastens</span></div>
-      <h2>${esc(t.name)}</h2>
+      <h2 class="section-title">${esc(t.name)}</h2>
       <p class="desc">${esc(t.desc)}</p>
       <ul class="pros">${t.pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-      <div class="stat"><span class="num">${t.stat}</span><span class="lbl">${esc(t.statLabel)}<br><em>on bluebanana.com at time of build</em></span></div>
-      <button class="inspect" data-inspect="${t.id}">Inspect in 3D <span aria-hidden="true">↗</span></button>
+      <div class="stat"><span class="num">${t.stat}</span><span class="lbl">${esc(t.statLabel)}<em>On bluebanana.com, December 2026</em></span></div>
+      <button class="inspect" data-inspect="${t.id}">Inspect In 3D</button>
     </div>
   </section>`).join('');
 
@@ -31,7 +31,7 @@ $('#catalogue').innerHTML = ITEMS.map((it, i) => `
     <div class="ghost" aria-hidden="true">${esc(it.name.split(' ').slice(-1)[0])}</div>
     <div class="card">
       <div class="meta"><span>${pad(i + 1)} / ${pad(ITEMS.length)}</span><span class="dot"></span><span>${esc(it.group)}</span></div>
-      <h2>${esc(it.name)}</h2>
+      <h2 class="section-title">${esc(it.name)}</h2>
       ${it.aka ? `<p class="aka">aka ${esc(it.aka)}</p>` : ''}
       <p class="desc">${esc(it.desc)}</p>
       <dl class="spec">
@@ -40,12 +40,12 @@ $('#catalogue').innerHTML = ITEMS.map((it, i) => `
         <div><dt>Fastening</dt><dd>${esc(it.fasten)}</dd></div>
       </dl>
       <div class="fits"><span class="lbl">Fits</span>${chips(it.fits)}</div>
-      <button class="inspect" data-inspect="${it.id}">Inspect in 3D <span aria-hidden="true">↗</span></button>
+      <button class="inspect" data-inspect="${it.id}">Inspect In 3D</button>
     </div>
   </section>`).join('');
 
 const names = ITEMS.map((i) => i.name);
-$('#marquee').innerHTML = `<div class="track">${[...names, ...names].map((n) => `<span>${esc(n)}</span><i>✦</i>`).join('')}</div>`;
+$('#marquee').innerHTML = `<div class="track">${[...names, ...names].map((n) => `<span>${esc(n)}</span><i></i>`).join('')}</div>`;
 
 // location finder (inverted from ITEMS.fits)
 const LOC = {};
@@ -54,7 +54,7 @@ const locNames = Object.keys(LOC).sort();
 $('#locGrid').innerHTML = locNames.map((l) => `<button class="loc" data-loc="${esc(l)}">${esc(l)}<sup>${LOC[l].length}</sup></button>`).join('');
 function pickLoc(l) {
   document.querySelectorAll('.loc').forEach((b) => b.classList.toggle('on', b.dataset.loc === l));
-  $('#locOut').innerHTML = `<p class="locHead">${esc(l)}: ${LOC[l].length} options</p>` +
+  $('#locOut').innerHTML = `<p class="locHead">${esc(l)}: ${LOC[l].length} Options</p>` +
     LOC[l].map((it) => `<a href="#${it.id}" class="locItem"><span>${esc(it.name)}</span><em>${esc(it.group)}</em></a>`).join('');
 }
 $('#locGrid').addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) pickLoc(b.dataset.loc); });
@@ -97,7 +97,7 @@ renderer.toneMapping = THREE.NeutralToneMapping; // product-photo style, no film
 renderer.toneMappingExposure = 1.2;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x060607);
+scene.background = new THREE.Color(0xededed);
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
 camera.position.set(0, 0, 7);
 
@@ -210,7 +210,7 @@ const homeCam = new THREE.Vector3(0, 0, 7);
 function openInspector(k) {
   const sec = document.getElementById(k); if (sec && sec !== active) sec.scrollIntoView({ behavior: 'instant', block: 'center' });
   show(sec?.dataset.model || k); inspecting = true; explodeOn = false;
-  $('#explode').textContent = 'Take it apart'; $('#explode').setAttribute('aria-pressed', 'false');
+  $('#explode').textContent = 'Take It Apart'; $('#explode').setAttribute('aria-pressed', 'false');
   document.body.classList.add('inspecting');
   $('#insName').textContent = sec?.dataset.name || '';
   $('#inspector').setAttribute('aria-hidden', 'false');
@@ -228,7 +228,7 @@ $('#insClose').addEventListener('click', closeInspector);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspecting) closeInspector(); });
 $('#explode').addEventListener('click', () => {
   explodeOn = !explodeOn;
-  $('#explode').textContent = explodeOn ? 'Put it back together' : 'Take it apart';
+  $('#explode').textContent = explodeOn ? 'Put It Back Together' : 'Take It Apart';
   $('#explode').setAttribute('aria-pressed', String(explodeOn));
 });
 controls.addEventListener('start', () => { controls.autoRotate = false; });

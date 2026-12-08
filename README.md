@@ -1,6 +1,6 @@
-# Metal Anatomy
+# Piercing Jewellery In 3D (Blue Banana concept)
 
-A 3D field guide to piercing jewellery. Every type in the piercing range is rebuilt in code as scratched, glinting chrome, with gems you can inspect, swap finishes on and take apart.
+A 3D guide to piercing jewellery, styled to the Blue Banana design bible: Montserrat and Karla, ink, yellow and blue tokens, square corners and no gradients, on an #ededed stage. Every type in the piercing range is rebuilt in code as scratched, glinting chrome, with gems you can inspect, swap finishes on and take apart.
 
 **Live:** https://finleyobrien99-maker.github.io/piercing3d/
 

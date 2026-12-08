@@ -4,20 +4,20 @@ export const THREADING = [
   {
     id: 'thread-internal', name: 'Internally threaded', kicker: 'Fastening 01',
     desc: "The screw thread lives on the top's pin and the bar is hollow, with the thread cut inside it. When you change it, nothing rough goes through your piercing. This is what piercers want in a fresh piercing.",
-    pros: ['Smooth through the hole', 'Best for new piercings', 'Usually implant-grade titanium'],
-    stat: '45', statLabel: 'internally threaded pieces',
+    pros: ['Smooth Through The Hole', 'Best For New Piercings', 'Usually Implant-Grade Titanium'],
+    stat: '45', statLabel: 'Internally Threaded Pieces',
   },
   {
     id: 'thread-external', name: 'Externally threaded', kicker: 'Fastening 02',
     desc: 'The thread is cut into the end of the bar itself, and the ball screws on over it. It\'s cheap and everywhere, but those threads scrape through the hole when you change it. Save it for piercings that are fully healed.',
-    pros: ['Cheapest option', 'Loads of styles', 'Healed piercings only'],
-    stat: '342', statLabel: 'externally threaded pieces',
+    pros: ['Cheapest Option', 'Loads Of Styles', 'Healed Piercings Only'],
+    stat: '342', statLabel: 'Externally Threaded Pieces',
   },
   {
     id: 'thread-threadless', name: 'Threadless / push-fit', kicker: 'Fastening 03',
     desc: 'No threads at all. The top has a thin pin with a slight bend in it. Push it into the hollow post and the bend wedges it in place. Want it tighter? Bend the pin a touch more. It\'s quick to swap and really smooth.',
-    pros: ['Nothing to unscrew', 'Swap tops in seconds', 'Tension set by the bend'],
-    stat: '419', statLabel: 'threadless pieces',
+    pros: ['Nothing To Unscrew', 'Swap Tops In Seconds', 'Tension Set By The Bend'],
+    stat: '419', statLabel: 'Threadless Pieces',
     anim: true,
   },
 ];
