@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAT, gemMesh } from './materials.js';
+import { MAT, gemMesh, opalMat } from './materials.js';
 
 // All units are millimetres. Every builder returns a THREE.Group.
 // Parts that come apart carry userData.ex (explode offset) or userData.hinge.
@@ -32,13 +32,60 @@ function thread(r, len, pitch = 0.3) {
 function disc(r, mat = MAT.metal) { const m = M(new THREE.CircleGeometry(r, 40), mat); m.rotation.x = -PI / 2; return m; } // faces +Y
 function orientedGroup(pos, dir) { const g = new THREE.Group(); g.position.copy(pos); g.quaternion.setFromUnitVectors(UP, dir.clone().normalize()); return g; }
 
-// ---------- gems ----------
-function gemGeo(d) {
-  const r = d / 2;
-  // non-indexed so every facet gets its own flat normal
-  const g = new THREE.LatheGeometry(v2([[0, -r * 0.86], [r * 0.5, -r * 0.44], [r, -r * 0.02], [r, r * 0.05], [r * 0.82, r * 0.18], [r * 0.56, r * 0.3], [0, r * 0.3]]), 16).toNonIndexed();
-  g.computeVertexNormals();
+// ---------- gem cuts ----------
+// Build a faceted solid from stacked rings. Each ring: [radius, y, angular offset in steps]. Radius 0 = apex.
+// Rings with a half-step offset create the triangular star/kite facets of a real brilliant.
+function ringsGeo(rings, n, shape) {
+  const pos = [];
+  const pt = (r, y, off, i) => {
+    const a = ((i + off) / n) * PI * 2;
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (shape) [x, z] = shape(x, z, a);
+    return [x, y, z];
+  };
+  for (let k = 0; k < rings.length - 1; k++) {
+    const A = rings[k], B = rings[k + 1];
+    for (let i = 0; i < n; i++) {
+      const a0 = pt(...A, i), a1 = pt(...A, i + 1), b0 = pt(...B, i), b1 = pt(...B, i + 1);
+      if (A[0] > 0) pos.push(...a0, ...b0, ...a1);   // skipped when A is an apex
+      if (B[0] > 0) pos.push(...a1, ...b0, ...b1);   // skipped when B is an apex
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals(); // non-indexed, so every facet is flat
   return g;
+}
+const pinch = (k) => (x, z, a) => [x * k, z];
+const CUTS = {
+  round: { n: 16, rings: (r) => [[0, -0.86 * r, 0], [0.52 * r, -0.47 * r, 0.5], [0.86 * r, -0.16 * r, 0], [r, -0.03 * r, 0.5], [r, 0.03 * r, 0.5], [0.86 * r, 0.15 * r, 0], [0.56 * r, 0.3 * r, 0.5], [0, 0.3 * r, 0]] },
+  oval: { n: 16, shape: pinch(1.35), rings: (r) => CUTS.round.rings(r) },
+  marquise: { n: 16, shape: (x, z, a) => [x * 1.75, z * Math.pow(Math.abs(Math.sin(a)), 0.45)], rings: (r) => CUTS.round.rings(r) },
+  pear: { n: 16, shape: (x, z, a) => [x * 1.4, Math.cos(a) > 0 ? z * (1 - 0.8 * Math.pow(Math.cos(a), 2)) : z], rings: (r) => CUTS.round.rings(r) },
+  princess: { n: 4, off: 0.5, rings: (r) => [[0, -0.74 * r, 0.5], [0.4 * r, -0.55 * r, 0], [0.75 * r, -0.28 * r, 0.5], [r, -0.03 * r, 0.5], [r, 0.03 * r, 0.5], [0.72 * r, 0.22 * r, 0.5], [0, 0.22 * r, 0.5]] },
+  trillion: { n: 3, off: 0.25, rings: (r) => [[0, -0.6 * r, 0.25], [0.6 * r, -0.3 * r, 0.75], [r, -0.03 * r, 0.25], [r, 0.03 * r, 0.25], [0.78 * r, 0.16 * r, 0.75], [0.58 * r, 0.24 * r, 0.25], [0, 0.24 * r, 0.25]] },
+  emerald: { n: 4, off: 0.5, shape: pinch(1.6), rings: (r) => [[0, -0.5 * r, 0.5], [0.45 * r, -0.36 * r, 0.5], [0.78 * r, -0.17 * r, 0.5], [r, -0.03 * r, 0.5], [r, 0.03 * r, 0.5], [0.88 * r, 0.11 * r, 0.5], [0.74 * r, 0.18 * r, 0.5], [0, 0.18 * r, 0.5]] },
+};
+const STRETCH = { oval: 1.35, marquise: 1.75, pear: 1.4, emerald: 1.6 };
+function gemGeo(d, cut = 'round') {
+  const C = CUTS[cut] || CUTS.round, r = d / 2;
+  const g = ringsGeo(C.rings(r), C.n, C.shape);
+  const n = g.attributes.position.count, a = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { a[i * 2] = r; a[i * 2 + 1] = STRETCH[cut] || 1; }
+  g.setAttribute('gemS', new THREE.BufferAttribute(a, 2)); // lets the shader trace in unit-stone space
+  return g;
+}
+function cabochonGeo(d) {
+  const r = d / 2;
+  return new THREE.LatheGeometry(v2([[0, -0.12 * r], [r * 0.98, -0.12 * r], [r, 0], [r * 0.95, 0.16 * r], [r * 0.82, 0.32 * r], [r * 0.6, 0.45 * r], [r * 0.32, 0.53 * r], [0, 0.55 * r]]), 64);
+}
+// bezel cup that follows the stone's outline
+function bezelGeo(d, cut = 'round') {
+  const C = CUTS[cut] || CUTS.round, r = d / 2;
+  const prof = [[0, -0.95 * r], [0.55 * r, -0.95 * r], [1.1 * r, -0.12 * r], [1.15 * r, 0.14 * r], [1.07 * r, 0.24 * r], [0.97 * r, 0.17 * r], [0.9 * r, -0.2 * r], [0, -0.2 * r]];
+  if (cut === 'round' || cut === 'cabochon') return new THREE.LatheGeometry(v2(prof), 64);
+  const n = C.n <= 4 ? C.n : 64, off = C.off || 0;
+  return ringsGeo(prof.map(([x, y]) => [x, y, off]), n, C.shape);
 }
 
 // ---------- heads (built with their base at y=0, pointing +Y) ----------
@@ -46,21 +93,35 @@ const HEADS = {
   ball(d) {
     const g = new THREE.Group(); const b = M(new THREE.SphereGeometry(d / 2, 72, 48)); b.position.y = d / 2 * 0.95; g.add(b); return g;
   },
-  gem(d, color = 'clear') { // bezel set
+  gemball(d, color = 'clear') { // ball with a stone set flush in its tip
+    const g = HEADS.ball(d);
+    const s = HEADS.gem(d * 0.46, color); s.position.y = d * 0.95 - d * 0.46 * 0.62; g.add(s);
+    return g;
+  },
+  gem(d, color = 'clear', cut = 'round') { // bezel set
     const r = d / 2, g = new THREE.Group(), w = new THREE.Group();
-    g.add(lathe([[0, -r * 0.95], [r * 0.55, -r * 0.95], [r * 1.1, -r * 0.12], [r * 1.15, r * 0.14], [r * 1.07, r * 0.24], [r * 0.97, r * 0.17], [r * 0.9, -r * 0.2], [0, -r * 0.2]], 64));
-    const gem = gemMesh(gemGeo(d), color); gem.position.y = r * 0.01; g.add(gem);
+    if (color === 'opal' || cut === 'cabochon') {
+      g.add(M(bezelGeo(d, 'round')));
+      const cab = M(cabochonGeo(d * 0.96), color === 'opal' ? opalMat() : undefined);
+      if (color !== 'opal') cab.material = gemMesh(new THREE.BufferGeometry(), color).material;
+      cab.position.y = r * 0.08; g.add(cab);
+    } else {
+      g.add(M(bezelGeo(d, cut)));
+      const gem = gemMesh(gemGeo(d, cut), color); gem.position.y = r * 0.01; g.add(gem);
+    }
     g.position.y = r * 0.95; w.add(g); return w;
   },
-  prong(d, color = 'clear', n = 4) {
+  prong(d, color = 'clear', cut = 'round', spec = {}) {
+    const n = spec.n || (cut === 'princess' ? 4 : 4);
     const r = d / 2, g = new THREE.Group(), w = new THREE.Group();
-    g.add(gemMesh(gemGeo(d), color));
+    const corner = cut === 'princess' ? 0.98 : 1.04;
+    g.add(gemMesh(gemGeo(d, cut), color));
     const ring = M(new THREE.TorusGeometry(r * 0.62, r * 0.07, 12, 48)); ring.rotation.x = PI / 2; ring.position.y = -r * 0.42; g.add(ring);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * PI * 2 + PI / n, c = Math.cos(a), s = Math.sin(a);
-      const curve = new THREE.CatmullRomCurve3([V(c * r * 0.22, -r * 0.92, s * r * 0.22), V(c * r * 0.62, -r * 0.42, s * r * 0.62), V(c * r * 1.05, r * 0.02, s * r * 1.05), V(c * r * 0.9, r * 0.27, s * r * 0.9)]);
-      g.add(M(new THREE.TubeGeometry(curve, 24, r * 0.085, 10)));
-      const tip = M(new THREE.SphereGeometry(r * 0.1, 16, 12)); tip.position.set(c * r * 0.9, r * 0.27, s * r * 0.9); g.add(tip);
+      const curve = new THREE.CatmullRomCurve3([V(c * r * 0.22, -r * 0.92, s * r * 0.22), V(c * r * 0.62, -r * 0.42, s * r * 0.62), V(c * r * corner, r * 0.02, s * r * corner), V(c * r * (corner - 0.13), r * 0.27, s * r * (corner - 0.13))]);
+      g.add(M(new THREE.TubeGeometry(curve, 24, r * 0.075, 10)));
+      const tip = M(new THREE.SphereGeometry(r * 0.09, 16, 12)); tip.position.set(c * r * (corner - 0.13), r * 0.27, s * r * (corner - 0.13)); g.add(tip);
     }
     const base = M(new THREE.SphereGeometry(r * 0.28, 24, 16)); base.position.y = -r * 0.92; g.add(base);
     g.position.y = r * 1.18; w.add(g); return w;
@@ -73,17 +134,18 @@ const HEADS = {
     const r = d / 2;
     return lathe([[0, 0], [r * 0.9, 0], [r, r * 0.12], [r * 0.95, r * 0.3], [r * 0.5, d * 0.85], [0.02, d * 1.5], [0, d * 1.5]], 72);
   },
-  flower(d, color = 'aurora') {
-    const g = new THREE.Group(), pr = d * 0.52;
-    g.add(lathe([[0, 0], [pr * 0.92, 0], [pr, 0.15], [pr * 0.95, 0.42], [0, 0.42]], 64));
-    const c = HEADS.gem(d * 0.4, color); c.position.y = 0.3; g.add(c);
+  flower(d, color = 'clear', cut, spec = {}) { // marquise petals around a centre stone
+    const g = new THREE.Group(), pr = d * 0.55;
+    g.add(lathe([[0, 0], [pr * 0.92, 0], [pr, 0.15], [pr * 0.95, 0.4], [0, 0.4]], 64));
+    const centre = spec.center || 'opal';
+    const c = HEADS.gem(d * 0.32, centre, centre === 'opal' ? 'cabochon' : 'round'); c.position.y = 0.28; g.add(c);
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * PI * 2, p = HEADS.gem(d * 0.28, i % 2 ? 'pink' : color);
-      p.position.set(Math.cos(a) * d * 0.33, 0.28, Math.sin(a) * d * 0.33); g.add(p);
+      const a = (i / 6) * PI * 2, p = HEADS.gem(d * 0.24, color, 'marquise');
+      p.position.set(Math.cos(a) * d * 0.29, 0.22, Math.sin(a) * d * 0.29); p.rotation.y = -a; p.rotation.z = -0.08; g.add(p);
     }
     for (let i = 0; i < 6; i++) {
-      const a = ((i + 0.5) / 6) * PI * 2, b = M(new THREE.SphereGeometry(d * 0.04, 12, 8));
-      b.position.set(Math.cos(a) * d * 0.47, 0.42, Math.sin(a) * d * 0.47); g.add(b);
+      const a = ((i + 0.5) / 6) * PI * 2, b = M(new THREE.SphereGeometry(d * 0.035, 12, 8));
+      b.position.set(Math.cos(a) * d * 0.44, 0.42, Math.sin(a) * d * 0.44); g.add(b);
     }
     return g;
   },
@@ -92,7 +154,7 @@ const HEADS = {
 // top = head + whatever pin it carries
 function makeTop(spec, g) {
   const top = new THREE.Group();
-  const head = HEADS[spec.head](spec.d, spec.color);
+  const head = HEADS[spec.head](spec.d, spec.color, spec.cut, spec);
   top.add(head);
   if (spec.fasten === 'internal') { const t = thread(g * 0.3, g * 1.9, 0.27); t.position.y = -g * 1.9; top.add(t); }
   if (spec.fasten === 'threadless') {
@@ -175,8 +237,7 @@ function clicker(R, g, segCenter, segSpan, openAngle = -1.9) {
   const seg = arcTube(R, ha, segSpan, g * 0.92).grp; seg.position.copy(H).negate(); pivot.add(seg);
   pivot.userData.hinge = { axis: V(0, 0, 1), angle: openAngle };
   grp.add(pivot);
-  const knuckle = M(new THREE.CylinderGeometry(g * 0.62, g * 0.62, g * 1.25, 32)); knuckle.rotation.x = PI / 2; knuckle.position.copy(H); grp.add(knuckle);
-  const pin = M(new THREE.CylinderGeometry(g * 0.2, g * 0.2, g * 1.3, 16)); pin.rotation.x = PI / 2; pin.position.copy(H); grp.add(pin);
+  const knuckle = M(new THREE.SphereGeometry(g * 0.56, 32, 24)); knuckle.scale.set(1, 1, 0.92); knuckle.position.copy(H); grp.add(knuckle);
   return grp;
 }
 
@@ -188,34 +249,34 @@ B['straight-barbell'] = () => straightBar(14, 1.6, { head: 'ball', d: 5, fasten:
 
 B['curved-barbell'] = () => {
   const span = 1.35;
-  return arcBar(7, -PI / 2 - span / 2, span, 1.2, { head: 'ball', d: 3.2, fasten: 'internal' }, { head: 'spike', d: 3.2, fasten: 'internal' }).grp;
+  return arcBar(7, -PI / 2 - span / 2, span, 1.2, { head: 'gemball', d: 3.4, fasten: 'internal', color: 'amethyst' }, { head: 'spike', d: 3.2, fasten: 'internal' }).grp;
 };
 
 B['circular-barbell'] = () => {
   const gap = 1.75;
-  return arcBar(4.6, -PI / 2 + gap / 2, PI * 2 - gap, 1.2, { head: 'ball', d: 3.2, fasten: 'external' }, { head: 'ball', d: 3.2, fasten: 'external' }).grp;
+  return arcBar(4.6, -PI / 2 + gap / 2, PI * 2 - gap, 1.2, { head: 'spike', d: 3, fasten: 'external' }, { head: 'spike', d: 3, fasten: 'external' }).grp;
 };
 
-B['labret'] = () => straightBar(8, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'gem', d: 3.2, fasten: 'internal', color: 'clear' });
+B['labret'] = () => straightBar(8, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'gem', d: 3.6, fasten: 'internal', color: 'clear', cut: 'princess' });
 
-B['tragus-bar'] = () => straightBar(6, 1.2, { head: 'disc', d: 3, fasten: 'weld' }, { head: 'flower', d: 4, fasten: 'internal', color: 'aurora' });
+B['tragus-bar'] = () => straightBar(6, 1.2, { head: 'disc', d: 3, fasten: 'weld' }, { head: 'flower', d: 4.4, fasten: 'internal', color: 'clear', center: 'opal' });
 
 B['nose-stud'] = () => {
   const grp = new THREE.Group(), g = 0.8;
   const c = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0, -4, 0), V(0.05, -5.8, 0.05), V(0.6, -6.7, 0.2), V(1.7, -7.0, 0.35), V(2.7, -6.4, 0.5), V(2.9, -5.4, 0.6), V(2.3, -4.7, 0.65), V(1.5, -4.9, 0.7)]);
   grp.add(M(new THREE.TubeGeometry(c, 160, g / 2, 20)));
   const end = M(new THREE.SphereGeometry(g / 2, 20, 12)); end.position.copy(c.getPoint(1)); grp.add(end);
-  const head = HEADS.gem(2.6, 'blue'); grp.add(head);
+  const head = HEADS.gem(2.6, 'opal', 'cabochon'); grp.add(head);
   return grp;
 };
 
 B['industrial'] = () => straightBar(38, 1.6, { head: 'spike', d: 5, fasten: 'external' }, { head: 'ball', d: 5, fasten: 'external' });
 
-function navel(color = 'purple') {
+function navel(color = 'amethyst', dropC = 'aqua') {
   const R = 9, span = 10 / 9;
   const { grp, curve } = arcBar(R, PI - span, span, 1.6,
-    { head: 'ball', d: 5, fasten: 'internal' },
-    { head: 'prong', d: 8, fasten: 'internal', color, face: true });
+    { head: 'gemball', d: 5, fasten: 'internal', color },
+    { head: 'prong', d: 8, fasten: 'internal', color, n: 6, face: true });
   const bottom = grp.children[grp.children.length - 1];
   const end = curve.getPoint(1);
   const dangle = new THREE.Group();
@@ -226,8 +287,10 @@ function navel(color = 'purple') {
     l.position.set(end.x, y - i * 1.05, 0.4); if (i % 2) l.rotation.y = PI / 2; dangle.add(l);
   }
   y -= 5 * 1.05 + 0.6;
-  const drop = HEADS.prong(6, color === 'clear' ? 'aurora' : 'clear', 6);
-  drop.rotation.x = PI / 2; drop.position.set(end.x, y - 3, -2.4); dangle.add(drop);
+  const drop = HEADS.gem(5.2, dropC, 'pear');
+  // table faces the viewer, point of the pear points up to the chain
+  drop.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)));
+  drop.position.set(end.x, y - 4.4, -1.2); dangle.add(drop);
   const loop = M(new THREE.TorusGeometry(0.6, 0.15, 12, 32)); loop.position.set(end.x, y + 0.2, 0.4); loop.rotation.y = PI / 2; dangle.add(loop);
   grp.add(dangle);
   grp.updateMatrixWorld(true);
@@ -235,10 +298,10 @@ function navel(color = 'purple') {
   grp.userData.front = true;
   return grp;
 }
-B['navel'] = () => navel('purple');
-B['hero'] = () => navel('clear');
+B['navel'] = () => navel('amethyst', 'aqua');
+B['hero'] = () => navel('clear', 'aurora');
 
-B['nipple'] = () => straightBar(14, 1.6, { head: 'prong', d: 5, fasten: 'external', color: 'red', face: true }, { head: 'prong', d: 5, fasten: 'external', color: 'red', face: true });
+B['nipple'] = () => straightBar(14, 1.6, { head: 'prong', d: 5, fasten: 'external', color: 'ruby', cut: 'princess', face: true }, { head: 'prong', d: 5, fasten: 'external', color: 'ruby', cut: 'princess', face: true });
 
 B['bcr'] = () => {
   const grp = new THREE.Group(), R = 5, g = 1.2, bd = 3.2;
@@ -246,6 +309,7 @@ B['bcr'] = () => {
   grp.add(arcTube(R, -PI / 2 + gap / 2, PI * 2 - gap, g).grp);
   const bead = new THREE.Group(); bead.position.set(0, -R, 0);
   bead.add(M(new THREE.SphereGeometry(bd / 2, 72, 48)));
+  const st = HEADS.gem(bd * 0.5, 'sapphire'); st.rotation.x = PI / 2; st.position.z = bd / 2 * 0.62; bead.add(st);
   for (const s of [-1, 1]) { const k = orientedGroup(V(s * bd / 2 * 0.985, 0, 0), V(s, 0, 0)); k.add(disc(g * 0.36, MAT.hole)); bead.add(k); }
   bead.userData.ex = V(0, -4, 1); bead.userData.motion = { type: 'pop' };
   grp.add(bead);
@@ -268,7 +332,8 @@ B['septum-clicker'] = () => {
   for (let i = 0; i < n; i++) {
     const a = -PI / 2 + (i - (n - 1) / 2) * 0.27;
     const size = 2.2 - Math.abs(i - (n - 1) / 2) * 0.28;
-    const h = HEADS.gem(size, i === 3 ? 'red' : 'clear'); h.rotation.x = PI / 2;
+    const h = i === 3 ? HEADS.gem(size * 0.95, 'ruby', 'marquise') : HEADS.gem(size, 'clear', i % 2 ? 'round' : 'trillion');
+    h.rotation.x = PI / 2; if (i !== 3) h.rotation.y = a + PI / 2;
     h.position.set(Math.cos(a) * (R + size * 0.25), Math.sin(a) * (R + size * 0.25), 0.1); grp.add(h);
     const bead = M(new THREE.SphereGeometry(0.42, 20, 14));
     bead.position.set(Math.cos(a) * (R + size * 0.5 + 1.1), Math.sin(a) * (R + size * 0.5 + 1.1), 0); grp.add(bead);
@@ -289,13 +354,14 @@ B['daith'] = () => {
   const sizes = [2.6, 2.2, 1.9, 1.6, 1.3, 1.1];
   sizes.forEach((s, i) => {
     const a = -PI * 0.15 - i * 0.34;
-    const h = HEADS.prong(s, i % 2 ? 'pink' : 'clear'); h.rotation.x = PI / 2;
+    const h = i % 2 ? HEADS.prong(s, 'aqua') : HEADS.gem(s, 'clear', 'marquise');
+    h.rotation.x = PI / 2; if (!(i % 2)) h.rotation.y = a + PI / 2;
     h.position.set(Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5), -0.2); grp.add(h);
   });
   return grp;
 };
 
-B['threadless-top'] = () => straightBar(7, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'flower', d: 5.5, fasten: 'threadless', color: 'aurora' });
+B['threadless-top'] = () => straightBar(7, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'flower', d: 5.8, fasten: 'threadless', color: 'pink', center: 'clear' });
 
 B['dermal'] = () => {
   const grp = new THREE.Group();
@@ -305,7 +371,7 @@ B['dermal'] = () => {
   foot.rotation.x = -PI / 2; grp.add(foot);
   const post = M(new THREE.CylinderGeometry(0.75, 0.95, 2.4, 48)); post.position.y = 1.5; grp.add(post);
   const fillet = M(new THREE.TorusGeometry(0.95, 0.2, 12, 48)); fillet.rotation.x = PI / 2; fillet.position.y = 0.42; grp.add(fillet);
-  attachEnd(grp, V(0, 2.7, 0), V(0, 1, 0), { head: 'prong', d: 5, fasten: 'internal', color: 'clear', n: 4 }, 1.6, 0.75);
+  attachEnd(grp, V(0, 2.7, 0), V(0, 1, 0), { head: 'prong', d: 5, fasten: 'internal', color: 'clear', n: 6 }, 1.6, 0.75);
   const skin = M(new THREE.BoxGeometry(17, 0.05, 10), MAT.skin); skin.position.y = 1.9; grp.add(skin);
   grp.userData.tilt = 0.3;
   return grp;
@@ -320,8 +386,8 @@ B['staple'] = () => {
   path.add(new THREE.QuadraticBezierCurve3(V(w / 2 - rr, 0, 0), V(w / 2, 0, 0), V(w / 2, rr, 0)));
   path.add(new THREE.LineCurve3(V(w / 2, rr, 0), V(w / 2, h, 0)));
   grp.add(M(new THREE.TubeGeometry(path, 240, g / 2, 36)));
-  attachEnd(grp, V(-w / 2, h, 0), V(0, 1, 0), { head: 'gem', d: 4, fasten: 'internal', color: 'red' }, g, g / 2);
-  attachEnd(grp, V(w / 2, h, 0), V(0, 1, 0), { head: 'gem', d: 4, fasten: 'internal', color: 'red' }, g, g / 2);
+  attachEnd(grp, V(-w / 2, h, 0), V(0, 1, 0), { head: 'gem', d: 3.6, fasten: 'internal', color: 'emerald', cut: 'emerald' }, g, g / 2);
+  attachEnd(grp, V(w / 2, h, 0), V(0, 1, 0), { head: 'gem', d: 3.6, fasten: 'internal', color: 'emerald', cut: 'emerald' }, g, g / 2);
   grp.userData.tilt = 0.55;
   return grp;
 };
@@ -332,7 +398,7 @@ B['plug'] = () => {
   const grp = new THREE.Group(), r = 5, L = 5.5;
   grp.add(lathe([[0, -L], ...FLARE(r, L), [r * 0.82, L], [r * 0.78, L - 0.35], [0, L - 0.35]], 160));
   const ring = M(new THREE.TorusGeometry(r * 0.8, 0.12, 12, 96)); ring.rotation.x = PI / 2; ring.position.y = L - 0.05; grp.add(ring);
-  const gem = HEADS.gem(r * 1.25, 'aurora'); gem.position.y = L - 1.6; grp.add(gem);
+  const gem = HEADS.gem(r * 1.3, 'opal', 'cabochon'); gem.position.y = L - 1.45; grp.add(gem);
   grp.rotation.x = PI / 2;
   const w = new THREE.Group(); w.add(grp); return w;
 };
@@ -383,4 +449,4 @@ B['ear-cuff'] = () => {
 // ---------- threading explainers ----------
 B['thread-internal'] = () => straightBar(12, 1.6, { head: 'ball', d: 5, fasten: 'internal' }, { head: 'ball', d: 5, fasten: 'internal' });
 B['thread-external'] = () => straightBar(12, 1.6, { head: 'ball', d: 5, fasten: 'external' }, { head: 'ball', d: 5, fasten: 'external' });
-B['thread-threadless'] = () => straightBar(8, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'prong', d: 4, fasten: 'threadless', color: 'clear' });
+B['thread-threadless'] = () => straightBar(8, 1.2, { head: 'disc', d: 4, fasten: 'weld' }, { head: 'prong', d: 4, fasten: 'threadless', color: 'clear', n: 6 });

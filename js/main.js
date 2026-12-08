@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { MAT, FINISHES, setFinish, setWear, loadEnvironment } from './materials.js';
+import { MAT, FINISHES, GEM_COLOURS, setFinish, setWear, setGemColour, loadEnvironment } from './materials.js';
 import { BUILDERS } from './models.js';
 import { THREADING, ITEMS } from './data.js';
 
@@ -65,13 +65,28 @@ function swatches(el) {
   el.innerHTML = Object.entries(FINISHES).map(([k, f]) => `<button class="sw" data-finish="${k}" title="${esc(f.label)}" aria-label="${esc(f.label)}" style="background:${f.swatch}"></button>`).join('');
 }
 swatches($('#dockSwatches')); swatches($('#insFinish'));
-let finishKey = 'titanium';
+function gemSwatches(el) {
+  el.innerHTML = `<button class="gsw orig" data-gem="" title="Original stones" aria-label="Original stones"></button>` +
+    Object.entries(GEM_COLOURS).map(([k, g]) => `<button class="gsw" data-gem="${k}" title="${esc(g.label)}" aria-label="${esc(g.label)}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${g.hex} 38%,${g.hex} 62%,#000 130%)"></button>`).join('');
+}
+gemSwatches($('#dockGems')); gemSwatches($('#insGems'));
+let finishKey = 'titanium', gemKey = '';
+const updateLabel = () => { $('#dockLabel').textContent = `${FINISHES[finishKey].label} · ${gemKey ? GEM_COLOURS[gemKey].label : 'Original stones'}`; };
 function applyFinish(k) {
   finishKey = k; setFinish(k);
   document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.finish === k));
-  $('#dockLabel').textContent = FINISHES[k].label;
+  updateLabel();
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) applyFinish(b.dataset.finish); });
+function applyGem(k) {
+  gemKey = k; setGemColour(k);
+  document.querySelectorAll('.gsw').forEach((b) => b.classList.toggle('on', b.dataset.gem === k));
+  updateLabel();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.sw'); if (b) applyFinish(b.dataset.finish);
+  const g = e.target.closest('.gsw'); if (g) applyGem(g.dataset.gem);
+});
+applyGem('');
 applyFinish('titanium');
 
 // ================= THREE =================

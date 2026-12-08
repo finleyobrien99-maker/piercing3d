@@ -18,7 +18,9 @@ A 3D field guide to piercing jewellery. Every type in the piercing range is rebu
 - Metal is `MeshPhysicalMaterial`. The roughness and bump maps are painted on a canvas at runtime (scratches, polishing swirls and dings), so the wear slider literally repaints them.
 - Lighting is a real photographed studio HDRI (Poly Haven "Studio Small 03", CC0) in `assets/`, with neutral tone mapping. There's no bloom or fake flares.
 - Metal colours use measured reflectance values (titanium, steel, gold), and the scratches are fine, low-contrast hairlines.
-- Gems are faceted cubic zirconia (IOR 2.17). The studio image is refracted through each flat facet, with a separate reflective surface layer on top.
+- Stones use a custom traced shader. Light refracts in through the real facet, bounces twice off the cone of pavilion facets (8 mains and 16 lower-girdle facets, by total internal reflection) and leaves through the table or crown. Three IORs give dispersion ("fire"), colour is absorbed along the path, and Fresnel reflection sits on top.
+- Cuts include round brilliant, princess, oval, marquise, pear, trillion and emerald, plus opal cabochons. Settings are bezel, 4- and 6-prong, marquise-petal flowers, and stones set into beads.
+- There are 10 stone colours (diamond white, ruby, sapphire, emerald, amethyst, aquamarine, peridot, citrine, pink and jet) that can be swapped live, or you can keep each piece's original mix.
 
 ## Run locally
 

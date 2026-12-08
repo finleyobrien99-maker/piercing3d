@@ -119,11 +119,17 @@ main{position:relative;z-index:3}
 /* dock + hud */
 .dock{position:fixed;left:4vw;bottom:24px;z-index:11;display:flex;align-items:center;gap:12px;padding:8px 14px 8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(10,10,12,.6);backdrop-filter:blur(10px)}
 .dock .lbl,.ctrl .lbl{font:400 10px var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--mut)}
-.dock-label{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.1em;min-width:96px}
+.dock-label{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.1em;min-width:150px}
 .swatches{display:flex;gap:7px}
 .sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 2px 4px rgba(255,255,255,.35),inset 0 -3px 5px rgba(0,0,0,.35);transition:transform .2s}
 .sw:hover{transform:scale(1.15)}
 .sw.on{outline:2px solid var(--acc);outline-offset:2px}
+.gems{gap:9px}
+.gsw{width:15px;height:15px;transform:rotate(45deg);border-radius:2px;border:1px solid rgba(255,255,255,.3);box-shadow:inset 2px 2px 3px rgba(255,255,255,.55),inset -2px -2px 4px rgba(0,0,0,.45);transition:transform .2s}
+.gsw:hover{transform:rotate(45deg) scale(1.2)}
+.gsw.on{outline:2px solid var(--acc);outline-offset:3px}
+.gsw.orig{background:conic-gradient(#c8102e,#f4a817,#a2d62c,#0d9a5a,#86d8ec,#1f4fd6,#8c45d6,#f25ca8,#c8102e)}
+.dock .sep{width:1px;height:18px;background:var(--line)}
 .hud{position:fixed;right:4vw;bottom:30px;z-index:11;display:flex;align-items:center;gap:10px;font:400 11px var(--mono);text-transform:uppercase;letter-spacing:.16em;opacity:0;transform:translateY(10px);transition:all .4s}
 .hud.show{opacity:1;transform:none}
 .hud-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:pulse 1.6s infinite}
@@ -158,7 +164,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
   .ghost{top:30%}
   .loc-wrap{grid-template-columns:1fr}
   .loc-out{position:static}
-  .dock{left:50%;transform:translateX(-50%);bottom:14px}
+  .dock{left:50%;transform:translateX(-50%);bottom:14px;flex-wrap:wrap;justify-content:center;border-radius:18px;width:max-content;max-width:94vw}
   .dock-label,.hud{display:none}
   .hero-stats{gap:24px}
   .ins-bottom{gap:14px;padding:14px;align-self:stretch}

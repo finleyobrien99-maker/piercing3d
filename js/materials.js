@@ -32,7 +32,7 @@ function stroke(ctxs, x, y, len, ang, w, bend) {
   }
 }
 
-export function drawWear(wear = 0.3) {
+export function drawWear(wear = 0.15) {
   const rc = roughCanvas.getContext('2d'), bc = bumpCanvas.getContext('2d');
   rc.fillStyle = `rgb(${BASE},${BASE},${BASE})`; rc.fillRect(0, 0, S, S);
   bc.fillStyle = 'rgb(128,128,128)'; bc.fillRect(0, 0, S, S);
@@ -66,7 +66,7 @@ export function drawWear(wear = 0.3) {
   }
   roughTex.needsUpdate = bumpTex.needsUpdate = true;
 }
-drawWear(0.3);
+drawWear(0.15);
 
 // ---------- Finishes ----------
 export const FINISHES = {
@@ -108,35 +108,144 @@ setFinish('titanium');
 
 export function setWear(v) { drawWear(v); MAT.metal.bumpScale = 0.05 + v * 0.3; }
 
-const GEMS = {
-  clear: 0xffffff, aurora: 0xf4f6ff, red: 0xd8102e, blue: 0x1f5fd6, purple: 0x7a2fd0,
-  green: 0x109a5c, pink: 0xe8489c, black: 0x1a1a1d,
+// ---------- Stones ----------
+export const GEM_COLOURS = {
+  clear: { label: 'Diamond white', hex: '#ffffff' },
+  ruby: { label: 'Ruby', hex: '#c8102e' },
+  sapphire: { label: 'Sapphire', hex: '#1f4fd6' },
+  emerald: { label: 'Emerald', hex: '#0d9a5a' },
+  amethyst: { label: 'Amethyst', hex: '#8c45d6' },
+  aqua: { label: 'Aquamarine', hex: '#86d8ec' },
+  peridot: { label: 'Peridot', hex: '#a2d62c' },
+  citrine: { label: 'Citrine', hex: '#f4a817' },
+  pink: { label: 'Pink', hex: '#f25ca8' },
+  jet: { label: 'Jet', hex: '#121214' },
 };
-const gemCache = {};
-let envCube = null; // cube map of the studio, used for refraction through the facets
+const ALIAS = { red: 'ruby', blue: 'sapphire', purple: 'amethyst', green: 'emerald', black: 'jet' };
+let envCube = null;
+let gemOverride = null;
+const gemCache = {}, gemMats = [];
 
-// Gem = refracting body (studio light bent through flat facets) + additive surface reflection.
+const GEM_VS = `
+attribute vec2 gemS;            // stone radius, horizontal stretch of the cut
+varying vec3 vN; varying vec3 vP; varying vec3 vLP; varying vec3 vLV; varying vec3 vLN;
+void main(){
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+  vec3 camL = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  vec3 sc = vec3(gemS.x * gemS.y, gemS.x, gemS.x);
+  vLP = position / sc; vLV = (position - camL) / sc; vLN = normalize(normal * sc);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+// Traced brilliant: refract in through the real facet, reflect twice off the cone-shaped pavilion
+// (8 mains + 16 lower-girdle facets, total internal reflection), exit through the table or crown facet.
+// Three IORs give dispersion ("fire"); colour is absorbed along the path; Fresnel reflection on top.
+const GEM_FS = `
+uniform samplerCube envMap; uniform vec3 tint; uniform float ior; uniform float disp; uniform float ab; uniform float bright;
+uniform mat4 modelMatrix;
+varying vec3 vN; varying vec3 vP; varying vec3 vLP; varying vec3 vLV; varying vec3 vLN;
+const float H = 0.86;
+vec3 env(vec3 d){ return textureCube(envMap, d).rgb; }
+float hitCone(vec3 p, vec3 d){
+  float yy = p.y + H;
+  float a = d.y * d.y - H * H * (d.x * d.x + d.z * d.z);
+  float b = 2.0 * (yy * d.y - H * H * (p.x * d.x + p.z * d.z));
+  float c = yy * yy - H * H * (p.x * p.x + p.z * p.z);
+  float disc = b * b - 4.0 * a * c;
+  if (disc < 0.0 || abs(a) < 1e-5) return -1.0;
+  float sq = sqrt(disc), tm = 1e9;
+  float ts[2]; ts[0] = (-b - sq) / (2.0 * a); ts[1] = (-b + sq) / (2.0 * a);
+  for (int i = 0; i < 2; i++) { float t = ts[i]; if (t > 1e-3) { float y = p.y + t * d.y; if (y < 0.02 && y > -H - 0.02) tm = min(tm, t); } }
+  return tm < 1e8 ? tm : -1.0;
+}
+vec3 facetN(vec3 q, float nf, float off){
+  float st = 6.2831853 / nf, phi = atan(q.z, q.x);
+  phi = (floor(phi / st + off) + 0.5 - off) * st;
+  return normalize(vec3(H * cos(phi), -1.0, H * sin(phi)));
+}
+vec3 trace(vec3 p, vec3 v, vec3 N, float eta){
+  vec3 d = refract(v, N, 1.0 / eta);
+  if (dot(d, d) < 1e-4) d = reflect(v, N);
+  for (int k = 0; k < 2; k++) {
+    float t = hitCone(p, d);
+    if (t < 0.0) break;
+    p += d * t;
+    bool lower = length(p.xz) > 0.62;
+    vec3 n = facetN(p, lower ? 16.0 : 8.0, lower ? 0.25 : 0.0);
+    d = reflect(d, n);
+    if (d.y > 0.0) break;
+  }
+  float t = (0.3 - p.y) / max(d.y, 1e-3);
+  vec3 q = p + d * max(t, 0.0);
+  vec3 ne = vec3(0.0, 1.0, 0.0);
+  if (length(q.xz) > 0.56) { float st = 6.2831853 / 16.0, phi = atan(q.z, q.x); phi = (floor(phi / st) + 0.5) * st; ne = normalize(vec3(cos(phi) * 0.55, 0.83, sin(phi) * 0.55)); }
+  vec3 o = refract(d, -ne, eta);
+  if (dot(o, o) < 1e-4) o = reflect(d, -ne);
+  return normalize(mat3(modelMatrix) * o);
+}
+void main(){
+  vec3 V = normalize(vP - cameraPosition);
+  vec3 N = normalize(vN);
+  vec3 lv = normalize(vLV), ln = normalize(vLN);
+  float c = clamp(dot(-V, N), 0.0, 1.0);
+  float f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
+  float F = f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
+  vec3 R = env(reflect(V, N));
+  R *= mix(vec3(1.0), 0.55 + 0.45 * cos(6.2832 * (c * 1.7 + vec3(0.0, 0.33, 0.67))), ab);
+  vec3 body = vec3(env(trace(vLP, lv, ln, ior * (1.0 - disp))).r,
+                   env(trace(vLP, lv, ln, ior)).g,
+                   env(trace(vLP, lv, ln, ior * (1.0 + disp))).b);
+  body *= tint * mix(vec3(1.0), tint, 0.5);
+  vec3 col = mix(body * bright, R, F);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
 export function gemMat(c = 'clear') {
   if (gemCache[c]) return gemCache[c];
-  const clear = c === 'clear' || c === 'aurora';
-  const col = new THREE.Color(GEMS[c] ?? GEMS.clear);
-  const body = new THREE.MeshBasicMaterial({
-    color: clear ? 0xf2f3f6 : col.clone().lerp(new THREE.Color(0xffffff), 0.12),
-    envMap: envCube, combine: THREE.MultiplyOperation, reflectivity: 1, refractionRatio: 1 / 2.17,
+  const ab = c === 'aurora', key = ab ? 'clear' : (ALIAS[c] || c);
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      envMap: { value: envCube }, tint: { value: new THREE.Color(GEM_COLOURS[gemOverride || key].hex) },
+      ior: { value: 2.17 }, disp: { value: 0.022 }, ab: { value: ab ? 0.85 : 0 }, bright: { value: 1.6 },
+    },
+    vertexShader: GEM_VS, fragmentShader: GEM_FS,
   });
-  const shell = new THREE.MeshPhysicalMaterial({
-    color: 0x000000, metalness: 0, roughness: 0.0, ior: 2.17, specularIntensity: 1, envMapIntensity: 1.1,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, flatShading: true,
-  });
-  if (c === 'aurora') { shell.iridescence = 0.7; shell.iridescenceIOR = 1.35; shell.iridescenceThicknessRange = [380, 720]; }
-  if (c === 'black') { body.color.set(0x050506); }
-  return (gemCache[c] = { body, shell });
+  m.userData.key = key; gemMats.push(m);
+  return (gemCache[c] = m);
 }
 export function gemMesh(geo, c) {
-  const { body, shell } = gemMat(c);
-  const m = new THREE.Mesh(geo, body);
-  const s = new THREE.Mesh(geo, shell); s.renderOrder = 2; m.add(s);
-  return m;
+  if (c === 'opal') return new THREE.Mesh(geo, opalMat());
+  return new THREE.Mesh(geo, gemMat(c));
+}
+export function setGemColour(k) {
+  gemOverride = k || null;
+  for (const m of gemMats) m.uniforms.tint.value.set(GEM_COLOURS[gemOverride || m.userData.key].hex);
+}
+
+// White opal cabochon: play-of-colour flecks under a glossy dome
+let _opal = null;
+export function opalMat() {
+  if (_opal) return _opal;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d9e6ee'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 3 + Math.pow(Math.random(), 2) * 26;
+    const hue = [200, 170, 140, 320, 30, 260][(Math.random() * 6) | 0] + Math.random() * 30;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `hsla(${hue},95%,62%,${0.25 + Math.random() * 0.45})`); gr.addColorStop(1, `hsla(${hue},95%,62%,0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  g.fillStyle = 'rgba(235,242,248,0.25)'; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  _opal = new THREE.MeshPhysicalMaterial({
+    map: t, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.45,
+    iridescence: 0.55, iridescenceIOR: 1.4, iridescenceThicknessRange: [250, 650],
+    sheen: 0.6, sheenColor: new THREE.Color(0xa8dcff), sheenRoughness: 0.4,
+  });
+  return _opal;
 }
 
 // ---------- Environment: photographed studio HDRI (Poly Haven "Studio Small 03", CC0) ----------
@@ -160,7 +269,7 @@ export async function loadEnvironment(renderer) {
     envCube = rt.texture;
   }
   pmrem.dispose();
-  envCube.mapping = THREE.CubeRefractionMapping;
+  for (const m of gemMats) m.uniforms.envMap.value = envCube;
   return tex;
 }
 
