@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Karla:wght@800&family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="assets/blue-banana-logo.png">
-<link rel="stylesheet" href="style.css?v=20261208c">
+<link rel="stylesheet" href="style.css?v=20261208d">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <script>document.documentElement.className = 'js';</script>
 <!-- the ?v= stamps make browsers fetch fresh files after each update; bump them together -->
@@ -20,12 +20,12 @@
 { "imports": {
   "three": "./vendor/three.module.min.js",
   "three/addons/": "./vendor/addons/",
-  "./js/main.js": "./js/main.js?v=20261208c",
-  "./js/viewer.js": "./js/viewer.js?v=20261208c",
-  "./js/materials.js": "./js/materials.js?v=20261208c",
-  "./js/models.js": "./js/models.js?v=20261208c",
-  "./js/data.js": "./js/data.js?v=20261208c",
-  "./js/anatomy.js": "./js/anatomy.js?v=20261208c"
+  "./js/main.js": "./js/main.js?v=20261208d",
+  "./js/viewer.js": "./js/viewer.js?v=20261208d",
+  "./js/materials.js": "./js/materials.js?v=20261208d",
+  "./js/models.js": "./js/models.js?v=20261208d",
+  "./js/data.js": "./js/data.js?v=20261208d",
+  "./js/anatomy.js": "./js/anatomy.js?v=20261208d"
 } }
 </script>
 </head>
@@ -152,6 +152,11 @@
   </div>
 </footer>
 
-<script type="module">import "./js/main.js";</script>
+<script type="module">
+// if a browser serves an out-of-date file from its cache, say so instead of spinning forever
+const stuck = (msg) => { const t = document.getElementById('loaderText'); if (t && !document.body.classList.contains('ready')) t.textContent = msg; };
+import('./js/main.js').catch((e) => { console.error(e); stuck('The 3D didn\'t load. Press Ctrl+F5 (Cmd+Shift+R on a Mac) to refresh.'); });
+setTimeout(() => stuck('Still loading. If nothing appears, press Ctrl+F5 (Cmd+Shift+R on a Mac) to refresh.'), 20000);
+</script>
 </body>
 </html>
