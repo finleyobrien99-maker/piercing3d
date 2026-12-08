@@ -414,9 +414,29 @@ B['navel-stars'] = () => { // stars drop: fixed bezel stone, chain, three star c
     const s = gemMesh(gemGeo(sizes[k] * 0.32, 'round'), 'crystal'); s.rotation.x = PI / 2; s.position.set(end.x, y, 0.55); d.add(s);
     y -= sizes[k] * 0.55;
   }
-  grp.add(d);
+  const P = V(end.x, end.y - 5.5, 0); // the bail: everything below it hangs and swings
+  hangFrom(grp, P).add(d); d.position.set(-P.x, -P.y, 0);
   return grp;
 };
+
+/* A dangle that hangs from a pivot: it stays pointing at the floor whichever way the bar is tipped,
+   and swings when the piece is turned (a damped spring chasing a lag angle). The viewer calls swing() each frame. */
+const NEG_Y = V(0, -1, 0);
+function hangFrom(root, pivotPos) {
+  const pivot = new THREE.Group(); pivot.position.copy(pivotPos); root.add(pivot);
+  const st = { a: 0, v: 0, b: 0, w: 0 }, qp = new THREE.Quaternion(), down = V(), q = new THREE.Quaternion(), sw = new THREE.Quaternion(), e = new THREE.Euler();
+  root.userData.swing = (dt, omega, t) => {
+    const lag = THREE.MathUtils.clamp(-omega * 0.32, -0.55, 0.55);
+    st.v += ((lag - st.a) * 36 - st.v * 3.0) * dt; st.a += st.v * dt;
+    st.w += ((Math.sin(t * 1.6) * 0.05 - st.b) * 28 - st.w * 2.6) * dt; st.b += st.w * dt;
+    pivot.parent.getWorldQuaternion(qp).invert();
+    down.copy(NEG_Y).applyQuaternion(qp);
+    q.setFromUnitVectors(NEG_Y, down);
+    pivot.quaternion.copy(q).multiply(sw.setFromEuler(e.set(st.b, 0, st.a)));
+  };
+  return pivot;
+}
+
 B['nipple-cz'] = () => straightBar(14, 1.6, { head: 'prong', d: 5, fasten: 'threadless', color: 'crystal' }, { head: 'prong', d: 5, fasten: 'threadless', color: 'crystal' });
 B['staple'] = () => {
   const grp = new THREE.Group(), g = 1.6, w = 12, h = 6, rr = 3;

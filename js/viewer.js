@@ -238,6 +238,13 @@ export async function createViewer({ canvas, host, safe = () => ({ top: 0, botto
       p.rotation.z = still ? 0 : Math.sin(t * 0.33) * 0.03;
       p.position.y = still ? 0 : Math.sin(t * 0.9) * 0.03;
 
+      if (raw.userData.swing) { // dangles hang to the floor and swing as the piece turns
+        const omega = dt > 0 ? (p.rotation.y - (u.prevYaw ?? p.rotation.y)) / dt : 0;
+        u.prevYaw = p.rotation.y;
+        p.updateMatrixWorld();
+        raw.userData.swing(dt, omega, t);
+        moving = moving || !still;
+      }
       if (p !== current) { explodeTo(raw, u.ex); continue; }
       if (raw.userData.loop) { // the add-on carousel runs its own screw-on, screw-off loop
         u.loopT += dt; raw.userData.loop(u.loopT); moving = true;

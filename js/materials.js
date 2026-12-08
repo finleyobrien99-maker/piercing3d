@@ -275,13 +275,14 @@ vec3 facetN(vec3 q, float nf, float off){
 vec3 trace(vec3 p, vec3 v, vec3 N, float eta){
   vec3 d = refract(v, N, 1.0 / eta);
   if (dot(d, d) < 1e-4) d = reflect(v, N);
-  for (int k = 0; k < 2; k++) {
+  for (int k = 0; k < 4; k++) { // keep bouncing until the ray reaches the table or crown before the next pavilion wall
     float t = hitCone(p, d); if (t < 0.0) break;
+    if (d.y > 0.0 && (0.3 - p.y) / d.y < t) break;
     p += d * t;
     bool lower = length(p.xz) > 0.62;
     d = reflect(d, facetN(p, lower ? 16.0 : 8.0, lower ? 0.25 : 0.0));
-    if (d.y > 0.0) break;
   }
+  if (d.y <= 0.0) d = normalize(vec3(-d.x, abs(d.y) + 0.2, -d.z)); // still heading down: send it back up through the stone
   float t = (0.3 - p.y) / max(d.y, 1e-3);
   vec3 q = p + d * max(t, 0.0), ne = vec3(0.0, 1.0, 0.0);
   if (length(q.xz) > 0.56) { float st = 6.2831853 / 16.0, phi = atan(q.z, q.x); phi = (floor(phi / st) + 0.5) * st; ne = normalize(vec3(cos(phi) * 0.55, 0.83, sin(phi) * 0.55)); }
@@ -348,7 +349,7 @@ function featherTex(feather) {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
-export function buildLightbox() {
+export function buildLightbox(forGems = false) {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(60, 64, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
@@ -371,10 +372,11 @@ export function buildLightbox() {
   panel(34, 22, [2, 27, 8], 2.6, soft.light);         // big overhead diffuser
   panel(10, 36, [-25, 6, 12], 1.9, soft.light);        // tall strip, front left
   panel(10, 34, [25, 3, -10], 1.5, soft.light);        // tall strip, back right
-  panel(26, 14, [0, 6, 30], 0.55, soft.card);          // broad front fill card
+  panel(36, 22, [0, 2, 30], 0.6, soft.card);           // broad front fill card: flat charms facing the camera catch this
   panel(16, 42, [-19, 0, -26], 0.03, soft.flag, false); // black flags: the dark contour lines
   panel(12, 38, [28, 1, 13], 0.04, soft.flag, false);
-  panel(70, 10, [0, -17, 27], 0.1, soft.flag, false);  // bench edge in front
+  // stones keep the dark bench edge: it gives their facets the contrast that makes them read as cut
+  panel(70, 8, [0, -21, 25], forGems ? 0.06 : 0.3, soft.flag, false);  // bench edge in front, low and soft
   return s;
 }
 export async function loadEnvironment(renderer) {
@@ -383,7 +385,7 @@ export async function loadEnvironment(renderer) {
   const tex = pmrem.fromScene(scene, 0.01).texture;
   pmrem.dispose();
   const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
-  new THREE.CubeCamera(0.1, 100, rt).update(renderer, scene);
+  new THREE.CubeCamera(0.1, 100, rt).update(renderer, buildLightbox(true));
   envCube = rt.texture;
   for (const m of gemMats) m.uniforms.envMap.value = envCube;
   return tex;

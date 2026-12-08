@@ -79,7 +79,7 @@ function detailHTML(it, k) {
   return `<p>${esc(it.desc)}</p>
     ${it.variants.length > 1 ? `<div class="variants" role="group" aria-label="${esc(it.type)} styles">${it.variants.map((x, i) => `<button class="var${i === k ? ' on' : ''}" data-var="${i}" aria-pressed="${i === k}">${esc(x.label)}</button>`).join('')}</div>` : ''}
     <p class="how"><b>How it works.</b> ${esc(it.how)}</p>
-    <div class="buy"><div><p>Modelled on</p><a class="name" href="${esc(pr.u)}" target="_blank" rel="noopener">${esc(short(pr.n))}</a>${priceHTML(pr.p)}${v.also ? `<p>With <a class="link" href="${esc(v.also.u)}" target="_blank" rel="noopener">${esc(short(v.also.n))}</a> ${priceHTML(v.also.p)}</p>` : ''}</div>
+    <div class="buy"><div><p>Modelled on</p><a class="name" href="${esc(pr.u)}" target="_blank" rel="noopener">${esc(short(pr.n))}</a>${priceHTML(pr.p)}${v.note ? `<p>${esc(v.note)}</p>` : ''}${v.also ? `<p>With <a class="link" href="${esc(v.also.u)}" target="_blank" rel="noopener">${esc(short(v.also.n))}</a> ${priceHTML(v.also.p)}</p>` : ''}</div>
       <a class="btn btn--yellow" href="${esc(pr.u)}" target="_blank" rel="noopener">Buy It</a></div>
     <dl class="spec"><dt>Gauge</dt><dd>${esc(it.gauge)}</dd><dt>Size</dt><dd>${esc(it.size)}</dd><dt>Fits</dt><dd>${esc(it.fits.join(', '))}</dd></dl>
     ${ph ? `<figure class="real"><img src="${ph.src}" srcset="${ph.src} 480w, ${ph.src2} 840w" sizes="160px" width="160" height="160" alt="${esc(ph.n)}" loading="lazy"><figcaption><b>The real thing</b>Blue Banana's own photo of the ${esc(ph.n)}. <a class="link" href="${esc(ph.u)}" target="_blank" rel="noopener">Shop It</a></figcaption></figure>` : ''}
