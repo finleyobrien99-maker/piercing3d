@@ -334,29 +334,47 @@ export function gemMesh(geo, c) { return new THREE.Mesh(geo, gemMat(c)); }
    Jewellery lightbox: white sweep, two softboxes, black flags.
    This is how product shots on a white page get their contrast lines.
    ===================================================================== */
+// Diffusion fabric never ends in a hard edge: each light and flag is a rounded panel whose brightness
+// feathers out to nothing, so reflections read as the soft gradients of a product photograph.
+function featherTex(feather) {
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = Math.abs((x + 0.5) / N * 2 - 1), v = Math.abs((y + 0.5) / N * 2 - 1);
+    const d = Math.max(u, v) * 0.55 + Math.hypot(u, v) * 0.45; // rounded-rect distance
+    const a = 1 - THREE.MathUtils.smoothstep(d, 1 - feather, 1);
+    const i = (y * N + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
 export function buildLightbox() {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(60, 64, 32), new THREE.ShaderMaterial({
-    side: THREE.BackSide,
+    side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `varying vec3 vP; void main(){
       float h = vP.y;
-      vec3 c = mix(vec3(0.55, 0.55, 0.56), vec3(1.05, 1.04, 1.02), smoothstep(-0.55, 0.65, h));
-      c *= 0.9 + 0.1 * smoothstep(-1.0, 1.0, vP.z);
+      vec3 c = mix(vec3(0.6, 0.6, 0.61), vec3(1.0, 0.995, 0.985), smoothstep(-0.6, 0.55, h));
+      c *= 0.93 + 0.07 * smoothstep(-1.0, 1.0, vP.z);
       gl_FragColor = vec4(c, 1.0); }`,
   })));
-  const panel = (w, h, pos, col) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
-    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); return m;
+  const soft = { light: featherTex(0.55), card: featherTex(0.8), flag: featherTex(0.5) };
+  const panel = (w, h, pos, k, tex, add = true) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1, 1, 1).multiplyScalar(k), map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
+    }));
+    if (!add) m.material.color.setRGB(k, k, k * 1.04);
+    m.position.set(...pos); m.lookAt(0, 0, 0); m.renderOrder = add ? 2 : 1; s.add(m); return m;
   };
-  const bright = (k) => new THREE.Color(1, 1, 1).multiplyScalar(k);
-  panel(26, 12, [4, 26, 14], bright(3.2));          // overhead softbox, slightly front
-  panel(5, 34, [-27, 3, 8], bright(2.6));            // left strip
-  panel(5, 34, [26, 0, -10], bright(2.2));           // right strip, behind
-  panel(12, 40, [-18, 0, -26], new THREE.Color(0.012, 0.012, 0.014)); // black flags give the dark edge lines
-  panel(10, 40, [28, 2, 12], new THREE.Color(0.02, 0.02, 0.022));
-  panel(60, 6, [0, -16, 30], new THREE.Color(0.05, 0.05, 0.055));     // dark bench edge in front
-  panel(8, 8, [-10, 12, 30], bright(1.6));                             // small fill card
+  panel(34, 22, [2, 27, 8], 2.6, soft.light);         // big overhead diffuser
+  panel(10, 36, [-25, 6, 12], 1.9, soft.light);        // tall strip, front left
+  panel(10, 34, [25, 3, -10], 1.5, soft.light);        // tall strip, back right
+  panel(26, 14, [0, 6, 30], 0.55, soft.card);          // broad front fill card
+  panel(16, 42, [-19, 0, -26], 0.03, soft.flag, false); // black flags: the dark contour lines
+  panel(12, 38, [28, 1, 13], 0.04, soft.flag, false);
+  panel(70, 10, [0, -17, 27], 0.1, soft.flag, false);  // bench edge in front
   return s;
 }
 export async function loadEnvironment(renderer) {

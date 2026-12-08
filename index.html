@@ -4,168 +4,147 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piercing Jewellery In 3D | Blue Banana</title>
-<meta name="description" content="Every bar, ring, plug and top in the piercing jewellery range, rebuilt in 3D. See how threaded, threadless and hinged jewellery works.">
+<meta name="description" content="All 28 piercing jewellery types Blue Banana sells, built in 3D from real products. Turn them, take them apart and find what fits your piercing.">
 <meta name="theme-color" content="#1d1c1b">
 <!-- Preview build: remove noindex at go-live -->
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Karla:wght@800&family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="assets/blue-banana-logo.png">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
 <script>document.documentElement.className = 'js';</script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "./vendor/three.module.min.js",
+  "three/addons/": "./vendor/addons/"
 } }
 </script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip To Content</a>
-<canvas id="gl" aria-hidden="true"></canvas>
-<div id="progress" aria-hidden="true"></div>
 
-<div id="loader" role="status"><img class="ld-logo" src="assets/blue-banana-logo.png" alt="Blue Banana"><div id="loaderText">Loading</div><div class="ld-bar"><i></i></div></div>
-
-<header class="site-header" id="site-header">
-  <div class="site-header__bar">
-    <div class="site-header__left">
-      <a class="util-link" href="https://www.bluebanana.com/en_GB/section/body-jewellery">Shop Piercing Jewellery</a>
-      <a class="util-link" href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Aftercare</a>
-    </div>
-    <a class="logo" href="#top" aria-label="Blue Banana, back to top">
-      <img src="assets/blue-banana-logo.png" alt="Blue Banana">
-      <span>Piercing Jewellery In 3D</span>
-    </a>
-    <div class="site-header__right">
-      <a class="util-link" href="https://www.bluebanana.com/en_GB/store-locator">Store Locator</a>
-      <a class="btn-loyal" href="https://www.bluebanana.com/en_GB/section/body-jewellery">Get Pierced</a>
-    </div>
-  </div>
-  <nav class="main-nav" aria-label="Guide sections">
-    <ul>
-      <li><a href="#fastening">Fastenings</a></li>
-      <li><a href="#straight-barbell">Barbells</a></li>
-      <li><a href="#labret">Studs</a></li>
-      <li><a href="#bcr">Rings</a></li>
-      <li><a href="#threadless-top">Tops</a></li>
-      <li><a href="#dermal">Surface</a></li>
-      <li><a href="#plug">Stretched</a></li>
-      <li><a href="#locations">What Fits Where</a></li>
-    </ul>
+<header class="site-header">
+  <nav class="site-header__left" aria-label="Shop">
+    <a href="https://www.bluebanana.com/en_GB/section/body-jewellery">Shop Piercing Jewellery</a>
+    <a href="#range">The Range</a>
+    <a href="#sizes">Sizes</a>
   </nav>
+  <a class="logo" href="#top" aria-label="Blue Banana, back to top"><img src="assets/blue-banana-logo.png" alt="Blue Banana" width="327" height="48"></a>
+  <div class="site-header__right">
+    <a href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Aftercare</a>
+    <a class="btn btn--yellow" href="#get-pierced">Get Pierced</a>
+  </div>
 </header>
 
-<div class="promo-bar"><p><strong>The Whole Piercing Range</strong> In 3D: Spin It, Swap The Metal, <strong>Watch It Come Apart</strong></p></div>
-
-<main id="main">
-  <section class="hero piece" id="top" data-model="hero" data-metal="steel" data-side="right" data-name="Stars Drop Navel Bar">
-    <div class="card hero-card">
-      <p class="label">Piercing Jewellery Guide</p>
-      <h1 class="section-title">Every Piece,<span>Up Close</span></h1>
-      <p class="sub">All 28 jewellery types in the Blue Banana piercing range, each modelled on a real product. See how it fastens, what it fits and how it really comes apart.</p>
-      <div class="cta">
-        <a href="#fastening" class="btn btn--dark btn--wide">Start Exploring</a>
-        <button class="btn btn--light" data-inspect="top">Inspect This One</button>
+<main id="main" class="split">
+  <!-- the stage: it stays put while the column beside it scrolls -->
+  <div class="stage" id="stage">
+    <canvas id="gl" aria-label="3D view of the jewellery. Drag to turn it."></canvas>
+    <div class="stage__map" id="stageMap" hidden></div>
+    <p class="stage__tag" id="stageTag" aria-live="polite"></p>
+    <div class="stage__loading" id="loader" role="status"><span id="loaderText">Setting Up The Lightbox</span><i></i></div>
+    <div class="stage__bar" id="stageBar">
+      <div class="stage__now">
+        <strong id="nowName">Stars Drop Navel Bar</strong>
+        <span id="nowPrice"></span>
       </div>
-      <div class="hero-stats">
-        <div><b>28</b><span>Jewellery Types</span></div>
-        <div><b>42</b><span>Real Products</span></div>
-        <div><b>16</b><span>Metals</span></div>
-        <div><b>15</b><span>Crystal Colours</span></div>
+      <div class="stage__tools">
+        <button class="tool" id="toolMetal" aria-expanded="false" aria-controls="popMetal"><span class="tool__chip" id="chipMetal"></span><span class="tool__txt">Metal</span></button>
+        <button class="tool" id="toolStone" aria-expanded="false" aria-controls="popStone"><span class="tool__chip tool__chip--gem" id="chipStone"></span><span class="tool__txt">Stones</span></button>
+        <button class="tool" id="toolApart" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h5M15 12h5M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg><span class="tool__txt">Take Apart</span></button>
+        <button class="tool tool--icon" id="toolZoom" aria-pressed="false" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg></button>
+      </div>
+      <div class="stage__scrub" id="scrubRow" hidden>
+        <label for="scrub">Slide to take it apart</label>
+        <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
       </div>
     </div>
-  </section>
-
-  <div id="marquee" class="marquee" aria-hidden="true"></div>
-
-  <section class="chapter" id="fastening" data-model="none">
-    <p class="label">Part One</p>
-    <h2 class="section-title">How It Fastens</h2>
-    <p class="sub">Internal, external or threadless. Pick the fastening before the style. It's the difference between a smooth swap and a scrape.</p>
-  </section>
-
-  <div id="threading"></div>
-
-  <section class="chapter" id="catalogue-start" data-model="none">
-    <p class="label">Part Two</p>
-    <h2 class="section-title">The Full Range</h2>
-    <p class="sub">Every jewellery type Blue Banana sells, each modelled on a real product you can buy. Hit Inspect In 3D on any of them to spin it, change the metal and stones, and take it apart.</p>
-  </section>
-
-  <div id="catalogue"></div>
-
-  <section class="locations" id="locations" data-model="none">
-    <p class="label">Part Three</p>
-    <h2 class="section-title">What Fits Where</h2>
-    <p class="sub">Pick a piercing to see which jewellery goes in it.</p>
-    <div class="loc-wrap">
-      <div id="locGrid" class="loc-grid"></div>
-      <div id="locOut" class="loc-out" aria-live="polite"></div>
+    <div class="pop" id="popMetal" hidden>
+      <p class="pop__title">Metal</p>
+      <div class="pop__grid" id="metalList"></div>
+      <label class="pop__wear" for="wear"><span>Wear</span><input type="range" id="wear" min="0" max="1" step="0.01" value="0.12"><span>Worn In</span></label>
     </div>
-  </section>
+    <div class="pop" id="popStone" hidden>
+      <p class="pop__title">Crystal Colour</p>
+      <div class="pop__grid" id="stoneList"></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <section class="intro" id="top" data-stage="hero" data-metal="steel" data-name="Stars Drop Navel Bar" data-item="navel-bar" data-variant="1">
+      <h1>Every Piece, Up Close</h1>
+      <p class="lead">All 28 piercing jewellery types Blue Banana sells, built in 3D from real products. Turn them, take them apart, and see what fits you.</p>
+      <div class="choices">
+        <a class="choice choice--yellow" href="#finder"><strong>Start With My Piercing</strong><span>Tap where it's going and see what fits.</span></a>
+        <a class="choice choice--dark" href="#range"><strong>Browse All 28 Types</strong><span>Bars, rings, studs, tops and stretched.</span></a>
+      </div>
+      <p class="note">Drag the piece to turn it. Pinch, or press the magnifier, to get closer.</p>
+    </section>
+
+    <section class="finder" id="finder" data-stage="map">
+      <h2>Where's It Going?</h2>
+      <p class="lead">Pick the spot. We'll show you what fits there and the size most people wear.</p>
+      <div class="tabs" role="tablist" aria-label="Part of the body" id="areaTabs"></div>
+      <div class="spots" id="spots"></div>
+      <div class="result" id="result" aria-live="polite"></div>
+    </section>
+
+    <section class="fasten" id="fastenings">
+      <h2>How It Stays In</h2>
+      <div id="fastenList"></div>
+    </section>
+
+    <section class="range" id="range" data-stage="range">
+      <h2>The Range</h2>
+      <p class="lead">Each one is modelled on a real Blue Banana product, with its price on the day we built it. Pick one to see it.</p>
+      <div id="rangeList"></div>
+    </section>
+
+    <section class="sizes" id="sizes" data-stage="range">
+      <p class="giant" aria-hidden="true">Sizes</p>
+      <h2 class="sr-only">Sizes</h2>
+      <p class="lead">Typical sizes for healed piercings. Got a new one? Your piercer fits the first jewellery and tells you when it's safe to change.</p>
+      <div id="sizeList"></div>
+    </section>
+
+    <section class="pierced" id="get-pierced" data-stage="range">
+      <p class="prompt"><span>Rather have it done properly?</span> Get pierced at a Blue Banana studio.</p>
+      <div class="pierced__row">
+        <img src="assets/bb/menu-piercing-booking.jpg" width="195" height="267" alt="A Blue Banana customer with fresh piercings, smiling" loading="lazy">
+        <div>
+          <p>Book online and a £5 deposit holds your slot. Your piercer picks the right jewellery for a new piercing and shows you how to look after it.</p>
+          <a class="btn btn--yellow btn--wide" href="https://www.bluebanana.com/en_GB/cms/blue-banana-piercing">Book Your Piercing</a>
+          <a class="link" href="https://www.bluebanana.com/en_GB/store-locator">Find Your Nearest Studio</a>
+        </div>
+      </div>
+      <div class="pierced__row pierced__row--care">
+        <img src="assets/bb/menu-pro-pierce-aftercare.jpg" width="195" height="267" alt="Pro Pierce piercing aftercare bottles" loading="lazy">
+        <div>
+          <p>Clean it twice a day with a saline spray and leave it alone in between. Healing takes from six weeks for a lobe to a year for cartilage.</p>
+          <a class="link" href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Shop Aftercare</a>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
 
-<footer class="site-footer" data-model="none">
-  <div class="site-footer__cols">
-    <section>
-      <h2 class="footer-col__heading">Shop Piercing</h2>
-      <ul class="footer-col__links">
-        <li><a href="https://www.bluebanana.com/en_GB/section/ear-piercing-jewellery">Ear Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/nose-piercing-jewellery">Nose Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/lip-piercing-jewellery">Lip Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/navel-piercing-jewellery">Navel Piercing Jewellery</a></li>
-      </ul>
-    </section>
-    <section>
-      <h2 class="footer-col__heading">More Piercing</h2>
-      <ul class="footer-col__links">
-        <li><a href="https://www.bluebanana.com/en_GB/section/facial-piercing-jewellery">Facial Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/nipple-piercing-jewellery">Nipple Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/genital-piercing-jewellery">Genital Piercing Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/piercing-aftercare">Piercing Aftercare</a></li>
-      </ul>
-    </section>
-    <section>
-      <h2 class="footer-col__heading">This Guide</h2>
-      <ul class="footer-col__links">
-        <li><a href="#fastening">How It Fastens</a></li>
-        <li><a href="#catalogue-start">The Full Range</a></li>
-        <li><a href="#locations">What Fits Where</a></li>
-      </ul>
-    </section>
-    <section>
-      <h2 class="footer-col__heading">Site Information</h2>
-      <ul class="footer-col__links">
-        <li><a href="https://www.bluebanana.com/en_GB/store-locator">Store Locator</a></li>
-        <li><a href="https://www.bluebanana.com/en_GB/section/types-of-body-jewellery">Types Of Body Jewellery</a></li>
-        <li><a href="https://www.bluebanana.com/">Blue Banana Home</a></li>
-      </ul>
-    </section>
+<footer class="site-footer">
+  <a class="site-footer__mark" href="#top" aria-label="Back to top"><img src="assets/blue-banana-logo.png" alt="Blue Banana" width="327" height="48" loading="lazy"></a>
+  <nav class="site-footer__menu" aria-label="Footer">
+    <a href="#finder">Find What Fits</a>
+    <a href="#fastenings">How It Stays In</a>
+    <a href="#range">The Range</a>
+    <a href="#sizes">Sizes</a>
+    <a href="#get-pierced">Get Pierced</a>
+  </nav>
+  <div class="site-footer__small">
+    <p>Products, prices and links from bluebanana.com, 8 December 2026. Product photos by Blue Banana. Drawings and 3D models made for this page.</p>
+    <p>© 2026 - Blue Banana</p>
   </div>
-  <p class="footer-note">Concept build by Fin. Every model is made in code from Blue Banana's product photos. Product names, prices and stock counts were taken from bluebanana.com on 8 December 2026. Sizes are typical ranges, so always check with your piercer.</p>
-  <p class="site-footer__copy">© 2026 - Blue Banana</p>
 </footer>
 
-<aside id="dock" class="dock" aria-label="Metal and stones">
-  <div class="dock-row"><span class="lbl">Metal</span><div id="dockMetals" class="swatches"></div></div>
-  <div class="dock-row"><span class="lbl">Stones</span><div id="dockGems" class="swatches gems"></div></div>
-  <p id="dockLabel" class="dock-label"></p>
-</aside>
-<div id="hud" class="hud" aria-hidden="true"><span class="hud-dot"></span><span id="hudName"></span></div>
-
-<div id="inspector" class="inspector" aria-hidden="true" role="dialog" aria-label="3D inspector">
-  <div class="ins-top"><div><p class="label">Inspecting</p><h3 id="insName" class="section-title"></h3><p id="insSub" class="ins-sub"></p><div id="insVariants" class="variants"></div></div><button id="insClose" class="btn btn--dark">Close</button></div>
-  <div class="ins-bottom">
-    <div class="ctrl ctrl--stack"><span class="lbl">Metal</span><div id="insMetals" class="swatches"></div></div>
-    <div class="ctrl ctrl--stack"><span class="lbl">Stones</span><div id="insGems" class="swatches gems"></div></div>
-    <label class="ctrl"><span class="lbl">Wear</span><input id="wear" type="range" min="0" max="1" step="0.01" value="0.12"></label>
-    <button id="explode" class="btn btn--yellow" aria-pressed="false">Take It Apart</button>
-    <p class="hint">Drag to spin, scroll to zoom, Esc to close</p>
-  </div>
-</div>
-
-<noscript><p style="padding:2rem">This guide needs JavaScript and WebGL to show the 3D models.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,326 +1,310 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
-import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
-import { MAT, METALS, GEM_COLOURS, metalMat, setWear, setGemColour, loadEnvironment } from './materials.js';
-import { BUILDERS, explodeTo, canTakeApart, takeApartSecs } from './models.js';
-import { THREADING, ITEMS } from './data.js';
+import { METALS, GEM_COLOURS, setWear, setGemColour } from './materials.js';
+import { THREADING, ITEMS, AREAS, PLACEMENTS, PHOTOS } from './data.js';
+import { DRAWINGS } from './anatomy.js';
 
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const pad = (n) => String(n).padStart(2, '0');
-const loaderText = $('#loaderText');
+const short = (n) => n.replace(/^Blue Banana /, '');
+const byId = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+const phone = matchMedia('(max-width: 899px)');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-/* ======================= DOM ======================= */
+const params = new URLSearchParams(location.search);
+const state = {
+  item: byId[params.get('piece')] ? params.get('piece') : 'hinged-segment-ring',
+  variant: +params.get('style') || 0,
+  metal: METALS[params.get('metal')] ? params.get('metal') : 'asSold',
+  stone: GEM_COLOURS[params.get('stone')] ? params.get('stone') : '',
+  area: 'ear', spot: null, apart: false, ctx: null,
+};
+if (!byId[state.item].variants[state.variant]) state.variant = 0;
+
 function priceHTML(p) {
   const [now, was] = String(p).split(/\s+was:?\s+/i);
   return `<span class="price${was ? ' price--sale' : ''}">${esc(now)}</span>${was ? `<span class="price--was">${esc(was)}</span>` : ''}`;
 }
-function productHTML(v) {
-  const pr = v.product, also = v.also;
-  return `<p class="lbl">Modelled On</p>
-    <a class="prod-name" href="${esc(pr.u)}" target="_blank" rel="noopener">${esc(pr.n.replace(/^Blue Banana /, ''))}</a>
-    <p class="prod-price">${priceHTML(pr.p)}</p>
-    ${also ? `<p class="prod-also">With <a href="${esc(also.u)}" target="_blank" rel="noopener">${esc(also.n.replace(/^Blue Banana /, ''))}</a> ${priceHTML(also.p)}</p>` : ''}
-    <a class="prod-link" href="${esc(pr.u)}" target="_blank" rel="noopener">View On Blue Banana</a>`;
-}
+const priceText = (p) => String(p).split(/\s+was:?\s+/i)[0];
 
-$('#threading').innerHTML = THREADING.map((t, i) => `
-  <section class="piece" id="${t.id}" data-model="${t.model}" data-metal="${t.metal}" data-side="${i % 2 ? 'left' : 'right'}" data-name="${esc(t.name)}">
-    <div class="ghost" aria-hidden="true">${esc(t.name.split(' ')[0])}</div>
-    <div class="card">
-      <div class="meta"><span>${esc(t.kicker)}</span><span class="dot"></span><span>How It Fastens</span></div>
-      <h2 class="section-title">${esc(t.name)}</h2>
-      <p class="desc">${esc(t.desc)}</p>
-      <ul class="pros">${t.pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-      <div class="stat"><span class="num">${t.stat}</span><span class="lbl">${esc(t.statLabel)}<em>On bluebanana.com, December 2026</em></span></div>
-      <button class="inspect" data-inspect="${t.id}">Inspect In 3D</button>
-    </div>
-  </section>`).join('');
+/* ======================= the reading column ======================= */
 
-$('#catalogue').innerHTML = ITEMS.map((it, i) => {
-  const v = it.variants[0];
-  return `
-  <section class="piece" id="${it.id}" data-model="${v.model}" data-metal="${v.metal ?? ''}" data-side="${i % 2 ? 'left' : 'right'}" data-name="${esc(it.type)}" data-variant="0">
-    <div class="ghost" aria-hidden="true">${esc(it.type.split(' ').slice(-1)[0])}</div>
-    <div class="card">
-      <div class="meta"><span>${pad(i + 1)} / ${pad(ITEMS.length)}</span><span class="dot"></span><span>${esc(it.group)}</span></div>
-      <h2 class="section-title">${esc(it.type)}</h2>
-      <p class="desc">${esc(it.desc)}</p>
-      ${it.variants.length > 1 ? `<div class="variants" role="group" aria-label="${esc(it.type)} styles">${it.variants.map((x, k) => `<button class="var${k ? '' : ' on'}" data-var="${k}" aria-pressed="${!k}">${esc(x.label)}</button>`).join('')}</div>` : ''}
-      <div class="how"><span class="lbl">How It Works</span><p>${esc(it.how)}</p></div>
-      <div class="product">${productHTML(v)}</div>
-      <dl class="spec"><div><dt>Gauge</dt><dd>${esc(it.gauge)}</dd></div><div><dt>Size</dt><dd>${esc(it.size)}</dd></div></dl>
-      <div class="fits"><span class="lbl">Fits</span>${it.fits.map((f) => `<span class="chip">${esc(f)}</span>`).join('')}</div>
-      <button class="inspect" data-inspect="${it.id}">Inspect In 3D</button>
-    </div>
-  </section>`;
-}).join('');
-
-const types = ITEMS.map((i) => i.type);
-$('#marquee').innerHTML = `<div class="track">${[...types, ...types].map((n) => `<span>${esc(n)}</span><i></i>`).join('')}</div>`;
-
-const LOC = {};
-ITEMS.forEach((it) => it.fits.forEach((f) => (LOC[f] ||= []).push(it)));
-$('#locGrid').innerHTML = Object.keys(LOC).sort().map((l) => `<button class="loc" data-loc="${esc(l)}">${esc(l)}<sup>${LOC[l].length}</sup></button>`).join('');
-function pickLoc(l) {
-  document.querySelectorAll('.loc').forEach((b) => b.classList.toggle('on', b.dataset.loc === l));
-  $('#locOut').innerHTML = `<p class="locHead">${esc(l)}: ${LOC[l].length} Options</p>` + LOC[l].map((it) => `<a href="#${it.id}" class="locItem"><span>${esc(it.type)}</span><em>${esc(it.group)}</em></a>`).join('');
+// where's it going
+$('#areaTabs').innerHTML = AREAS.map((a) => `<button class="tab" role="tab" id="tab-${a.id}" data-area="${a.id}" aria-selected="${a.id === state.area}">${esc(a.name)}</button>`).join('');
+function renderSpots() {
+  $('#spots').innerHTML = PLACEMENTS.filter((p) => p.area === state.area).map((p) => `<button class="spot${p.id === state.spot ? ' on' : ''}" data-spot="${p.id}" aria-pressed="${p.id === state.spot}">${esc(p.name)}</button>`).join('');
+  $('#stageMap').innerHTML = `<div class="map">${DRAWINGS[state.area]}${PLACEMENTS.filter((p) => p.area === state.area).map((p) =>
+    `<button class="hot${p.id === state.spot ? ' on' : ''}${p.x > 290 ? ' flip' : ''}" data-spot="${p.id}" style="left:${(p.x / 400) * 100}%;top:${(p.y / 560) * 100}%" aria-label="${esc(p.name)}"><span>${esc(p.name)}</span></button>`).join('')}</div>`;
+  $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.area === state.area)));
 }
-$('#locGrid').addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) pickLoc(b.dataset.loc); });
-pickLoc('Helix');
-
-/* metal + stone pickers: only Blue Banana's own materials and crystal colours */
-let metalKey = 'asSold', gemKey = '';
-function metalSwatches(el) {
-  el.innerHTML = `<button class="sw sw--sold" data-metal="asSold" title="As Sold" aria-label="As Sold">As Sold</button>` +
-    Object.entries(METALS).map(([k, f]) => `<button class="sw" data-metal="${k}" title="${esc(f.label)}" aria-label="${esc(f.label)}" style="background:${f.swatch}"></button>`).join('');
+function pickSpot(id) {
+  const p = PLACEMENTS.find((x) => x.id === id); if (!p) return;
+  state.spot = id; state.area = p.area; renderSpots();
+  $('#result').innerHTML = `<h3>${esc(p.name)}</h3>
+    <p>Most people wear <b>${esc(p.gauge)}</b>, ${esc(p.length.charAt(0).toLowerCase() + p.length.slice(1))}.</p>
+    <div class="result__list">${p.items.map((i) => `<button data-goto="${i}">${esc(byId[i].type)}<span>See It In 3D</span></button>`).join('')}</div>
+    <small>Typical sizes for a healed piercing. New piercing? Check with your piercer before you change anything.</small>`;
+  if (state.ctx?.type === 'map') setStageText(p.name, `${p.gauge} · ${p.length}`);
 }
-function gemSwatches(el) {
-  el.innerHTML = `<button class="gsw orig" data-gem="" title="As Sold" aria-label="Stones as sold"></button>` +
-    Object.entries(GEM_COLOURS).map(([k, g]) => `<button class="gsw" data-gem="${k}" title="${esc(g.label)}" aria-label="${esc(g.label)}" style="background:${g.ab ? 'conic-gradient(#fff,#ffd6f0,#d6f3ff,#fff3c4,#fff)' : `radial-gradient(circle at 35% 30%,#fff 0,${g.hex} 40%,${g.hex} 62%,#000 140%)`}"></button>`).join('');
-}
-metalSwatches($('#dockMetals')); metalSwatches($('#insMetals'));
-gemSwatches($('#dockGems')); gemSwatches($('#insGems'));
-const updateLabel = () => {
-  $('#dockLabel').textContent = `${metalKey === 'asSold' ? 'Metal As Sold' : METALS[metalKey].label} · ${gemKey ? GEM_COLOURS[gemKey].label : 'Stones As Sold'}`;
-};
-function applyMetalChoice(k) {
-  metalKey = k;
-  document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.metal === k));
-  for (const [key, p] of Object.entries(cache)) paintPiece(p);
-  updateLabel();
-}
-function applyGem(k) {
-  gemKey = k; setGemColour(k);
-  document.querySelectorAll('.gsw').forEach((b) => b.classList.toggle('on', b.dataset.gem === k));
-  updateLabel();
-}
+$('#areaTabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (!t) return; state.area = t.dataset.area; state.spot = null; $('#result').innerHTML = ''; renderSpots(); if (state.ctx?.type === 'map') setStageText("Where's It Going?", 'Tap a dot, or pick from the list'); });
 document.addEventListener('click', (e) => {
-  const m = e.target.closest('.sw'); if (m) applyMetalChoice(m.dataset.metal);
-  const g = e.target.closest('.gsw'); if (g) applyGem(g.dataset.gem);
-  const v = e.target.closest('.var[data-var]'); if (v && v.closest('.piece')) pickVariant(v.closest('.piece'), +v.dataset.var);
+  const s = e.target.closest('[data-spot]'); if (s) pickSpot(s.dataset.spot);
+  const g = e.target.closest('[data-goto]'); if (g) { selectItem(g.dataset.goto, 0, { scroll: true }); }
 });
+renderSpots();
 
-/* ======================= THREE ======================= */
-const canvas = $('#gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.0;
+// how it stays in
+const COUNTS = { 'thread-internal': 'internally threaded', 'thread-external': 'externally threaded', 'thread-threadless': 'threadless' };
+const RUNIN = { 'thread-internal': 'Internally threaded.', 'thread-external': 'Externally threaded.', 'thread-threadless': 'Threadless.' };
+$('#fastenList').innerHTML = THREADING.map((t) => {
+  const ph = PHOTOS[t.id];
+  return `<div class="fasten__step" id="${t.id}" data-stage="piece" data-model="${t.model}" data-metal="${t.metal}" data-name="${esc(t.name)}">
+    <p data-reveal><b>${RUNIN[t.id]}</b> ${esc(t.desc)}</p>
+    <div class="proof" data-reveal style="--d:80ms">
+      ${ph ? `<div class="proof__img" style="--zoom:${ph.zoom}"><img src="${ph.src}" srcset="${ph.src} 480w, ${ph.src2} 840w" sizes="120px" width="120" height="120" alt="${esc(ph.n)}" loading="lazy"></div>` : `<span></span>`}
+      <div><strong>${esc(t.stat)}</strong>${COUNTS[t.id]} pieces on bluebanana.com right now.${ph ? ` <a class="link" href="${esc(ph.u)}" target="_blank" rel="noopener">Shop This One</a>` : ''}</div>
+    </div>
+  </div>`;
+}).join('');
+// the threadless step has no product photo yet: let the number lead
+$$('.fasten__step .proof').forEach((p) => { if (!p.querySelector('img')) p.style.gridTemplateColumns = '1fr'; });
+$$('.proof > span').forEach((s) => s.remove());
 
-const scene = new THREE.Scene();
-const BG = new THREE.Color(0xededed);
-scene.background = BG;
-const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-const HOME = new THREE.Vector3(0, 1.35, 6.8), LOOK = new THREE.Vector3(0, -0.12, 0);
-camera.position.copy(HOME); camera.lookAt(LOOK);
+// the range
+const groups = ['Barbells', 'Studs & Tops', 'Rings', 'Ear', 'Surface', 'Stretched'].filter((g) => ITEMS.some((i) => i.group === g));
+$('#rangeList').innerHTML = groups.map((g) => `<div class="group"><h3>${esc(g)}</h3>${ITEMS.filter((i) => i.group === g).map((it) =>
+  `<div class="item" id="${it.id}"><button class="item__name" aria-expanded="false" aria-controls="d-${it.id}" data-item="${it.id}">${esc(it.type)}</button><div class="item__detail" id="d-${it.id}" hidden></div></div>`).join('')}</div>`).join('');
 
-loaderText.textContent = 'Setting Up The Lightbox';
-scene.environment = await loadEnvironment(renderer);
-
-const controls = new OrbitControls(camera, canvas);
-controls.enabled = false; controls.enableDamping = true; controls.enablePan = false;
-controls.minDistance = 2.4; controls.maxDistance = 14; controls.autoRotateSpeed = 1.1;
-
-const stage = new THREE.Group(); scene.add(stage);
-
-/* soft contact shadow, like a product sitting on a lightbox floor */
-const SH = { w: 5.5, h: 5.5, camH: 3.4, y: -1.48 };
-const shadowGroup = new THREE.Group(); shadowGroup.position.y = SH.y; scene.add(shadowGroup);
-const rtShadow = new THREE.WebGLRenderTarget(512, 512), rtBlur = new THREE.WebGLRenderTarget(512, 512);
-rtShadow.texture.generateMipmaps = rtBlur.texture.generateMipmaps = false;
-const planeGeo = new THREE.PlaneGeometry(SH.w, SH.h).rotateX(Math.PI / 2);
-const shadowPlane = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: rtShadow.texture, opacity: 0.42, transparent: true, depthWrite: false, toneMapped: false }));
-shadowPlane.renderOrder = 1; shadowPlane.scale.y = -1; shadowGroup.add(shadowPlane);
-const blurPlane = new THREE.Mesh(planeGeo); blurPlane.visible = false; shadowGroup.add(blurPlane);
-const shadowCam = new THREE.OrthographicCamera(-SH.w / 2, SH.w / 2, SH.h / 2, -SH.h / 2, 0, SH.camH); shadowCam.rotation.x = Math.PI / 2; shadowGroup.add(shadowCam);
-const depthMat = new THREE.MeshDepthMaterial(); depthMat.userData.darkness = { value: 1.15 };
-depthMat.onBeforeCompile = (sh) => { sh.uniforms.darkness = depthMat.userData.darkness; sh.fragmentShader = `uniform float darkness;\n${sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );', 'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * darkness );')}`; };
-depthMat.depthTest = depthMat.depthWrite = false;
-const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader), vBlur = new THREE.ShaderMaterial(VerticalBlurShader); hBlur.depthTest = vBlur.depthTest = false;
-function blurShadow(amount) {
-  blurPlane.visible = true;
-  blurPlane.material = hBlur; hBlur.uniforms.tDiffuse.value = rtShadow.texture; hBlur.uniforms.h.value = amount / 256;
-  renderer.setRenderTarget(rtBlur); renderer.render(blurPlane, shadowCam);
-  blurPlane.material = vBlur; vBlur.uniforms.tDiffuse.value = rtBlur.texture; vBlur.uniforms.v.value = amount / 256;
-  renderer.setRenderTarget(rtShadow); renderer.render(blurPlane, shadowCam);
-  blurPlane.visible = false;
+function detailHTML(it, k) {
+  const v = it.variants[k], pr = v.product, ph = PHOTOS[it.id];
+  return `<p>${esc(it.desc)}</p>
+    ${it.variants.length > 1 ? `<div class="variants" role="group" aria-label="${esc(it.type)} styles">${it.variants.map((x, i) => `<button class="var${i === k ? ' on' : ''}" data-var="${i}" aria-pressed="${i === k}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+    <p class="how"><b>How it works.</b> ${esc(it.how)}</p>
+    <div class="buy"><div><p>Modelled on</p><a class="name" href="${esc(pr.u)}" target="_blank" rel="noopener">${esc(short(pr.n))}</a>${priceHTML(pr.p)}${v.also ? `<p>With <a class="link" href="${esc(v.also.u)}" target="_blank" rel="noopener">${esc(short(v.also.n))}</a> ${priceHTML(v.also.p)}</p>` : ''}</div>
+      <a class="btn btn--yellow" href="${esc(pr.u)}" target="_blank" rel="noopener">Buy It</a></div>
+    <dl class="spec"><dt>Gauge</dt><dd>${esc(it.gauge)}</dd><dt>Size</dt><dd>${esc(it.size)}</dd><dt>Fits</dt><dd>${esc(it.fits.join(', '))}</dd></dl>
+    ${ph ? `<figure class="real"><img src="${ph.src}" srcset="${ph.src} 480w, ${ph.src2} 840w" sizes="160px" width="160" height="160" alt="${esc(ph.n)}" loading="lazy"><figcaption><b>The real thing</b>Blue Banana's own photo of the ${esc(ph.n)}. <a class="link" href="${esc(ph.u)}" target="_blank" rel="noopener">Shop It</a></figcaption></figure>` : ''}
+    <p class="share"><button class="link" data-share>Copy A Link To This Build</button><span class="share__msg" role="status"></span></p>`;
 }
-function renderShadow() {
-  scene.background = null; shadowPlane.visible = false; scene.overrideMaterial = depthMat;
-  const ca = renderer.getClearAlpha(); renderer.setClearAlpha(0);
-  renderer.setRenderTarget(rtShadow); renderer.clear(); renderer.render(scene, shadowCam);
-  scene.overrideMaterial = null; blurShadow(3.2); blurShadow(1.2);
-  renderer.setRenderTarget(null); renderer.setClearAlpha(ca); scene.background = BG; shadowPlane.visible = true;
+function selectItem(id, k = 0, { scroll = false, keep = null } = {}) {
+  const it = byId[id]; if (!it) return;
+  const anchorTop = keep ? keep.getBoundingClientRect().top : null;
+  state.item = id; state.variant = it.variants[k] ? k : 0; state.apart = false;
+  $$('.item').forEach((el) => {
+    const on = el.id === id, d = el.querySelector('.item__detail');
+    el.classList.toggle('on', on);
+    el.querySelector('.item__name').setAttribute('aria-expanded', String(on));
+    if (on) d.innerHTML = detailHTML(it, state.variant);
+    d.hidden = !on;
+  });
+  if (keep) window.scrollBy(0, keep.getBoundingClientRect().top - anchorTop); // stop the list jumping as rows open and close
+  if (scroll) document.getElementById(id).scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
+  syncURL();
+  if (state.ctx?.type === 'range') applyContext(state.ctx, true);
+}
+$('#rangeList').addEventListener('click', (e) => {
+  const n = e.target.closest('.item__name');
+  if (n) { if (n.dataset.item !== state.item) selectItem(n.dataset.item, 0, { keep: n }); return; }
+  const v = e.target.closest('.var[data-var]');
+  if (v) selectItem(state.item, +v.dataset.var);
+  const s = e.target.closest('[data-share]');
+  if (s) {
+    const msg = s.parentElement.querySelector('.share__msg');
+    navigator.clipboard?.writeText(location.href).then(() => { msg.textContent = 'Link copied.'; }, () => { msg.textContent = location.href; });
+  }
+});
+// on a desktop, pointing at a name shows it on the stage straight away; clicking keeps it
+let hoverT = 0;
+function preview(id) {
+  if (state.ctx?.type !== 'range' || !viewer) return;
+  if (!id || id === state.item) { applyContext(state.ctx, true); return; }
+  const it = byId[id], v = it.variants[0];
+  viewer.show(v.model, v.metal); viewer.setExplode('closed');
+  setStageText(it.type, `${esc(v.label)} · ${esc(priceText(v.product.p))}`);
+  soldMetal = v.metal || 'steel'; syncChip();
+  $('#toolApart').hidden = !viewer.canTakeApart();
+}
+$('#rangeList').addEventListener('pointerover', (e) => {
+  const n = e.target.closest('.item__name');
+  if (!n || e.pointerType !== 'mouse') return;
+  clearTimeout(hoverT); hoverT = setTimeout(() => preview(n.dataset.item), 120);
+});
+$('#rangeList').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { clearTimeout(hoverT); hoverT = setTimeout(() => preview(null), 180); } });
+function syncURL() {
+  const q = new URLSearchParams({ piece: state.item, style: state.variant });
+  if (state.metal !== 'asSold') q.set('metal', state.metal);
+  if (state.stone) q.set('stone', state.stone);
+  history.replaceState(null, '', `?${q}${location.hash}`);
 }
 
-/* pieces */
-const cache = {};
-function paintPiece(p) {
-  const asSold = metalKey === 'asSold', base = asSold ? (p.userData.soldMetal || 'steel') : metalKey;
-  p.traverse((o) => {
-    if (!o.isMesh) return;
-    if (o.material === MAT.metal) o.userData.isMetal = true;
-    if (o.userData.isMetal) o.material = metalMat(asSold && o.userData.metalKey ? o.userData.metalKey : base);
+// sizes
+const SIZE_GROUPS = [
+  ['Lobe And Stretched', ['lobe', 'stretched']],
+  ['Outer Ear', ['helix', 'forward-helix', 'industrial', 'flat']],
+  ['Inner Ear', ['rook', 'daith', 'tragus', 'anti-tragus', 'conch', 'snug']],
+  ['Nose', ['nostril', 'septum']],
+  ['Mouth', ['medusa', 'monroe', 'labret', 'lip', 'tongue']],
+  ['Eyebrow And Cheek', ['eyebrow', 'cheek']],
+  ['Body', ['nipple', 'navel']],
+  ['Surface', ['neck', 'collarbone', 'chest', 'hip']],
+];
+const P = Object.fromEntries(PLACEMENTS.map((p) => [p.id, p]));
+$('#sizeList').innerHTML = SIZE_GROUPS.map(([name, ids], i) => `<details class="bar"${i ? '' : ' open'}><summary>${esc(name)}</summary><div class="rows">
+  <div class="row row--head"><span>Piercing</span><span>Gauge</span><span>Size</span></div>
+  ${ids.map((id) => { const p = P[id]; return `<div class="row"><b>${esc(p.name)}</b><span>${esc(p.gauge)}</span><span>${esc(p.length)}</span></div>`; }).join('')}
+</div></details>`).join('');
+
+/* ======================= stage controls ======================= */
+const stageEl = $('#stage');
+function setStageText(name, sub) { $('#nowName').textContent = name; $('#nowPrice').innerHTML = sub; }
+
+$('#metalList').innerHTML = `<button class="opt opt--wide" data-metal="asSold"><i id="soldSwatch" style="background:#cfd0d3"></i>As Sold</button>` +
+  Object.entries(METALS).map(([k, f]) => `<button class="opt" data-metal="${k}"><i style="background:${f.swatch}"></i>${esc(f.label.replace('Coloured Titanium ', 'Titanium '))}</button>`).join('');
+const AB = '#e4eefb', SOLD_STONE = '#d9edf8';
+const gemSwatch = (g) => (g.ab ? AB : g.hex);
+$('#stoneList').innerHTML = `<button class="opt opt--gem opt--wide" data-stone=""><i style="background:${SOLD_STONE}"></i>As Sold</button>` +
+  Object.entries(GEM_COLOURS).map(([k, g]) => `<button class="opt opt--gem" data-stone="${k}"><i style="background:${gemSwatch(g)}"></i>${esc(g.label)}</button>`).join('');
+
+// with "As Sold" picked, the chip shows the metal the piece on stage is really made of
+let soldMetal = 'steel';
+function syncChip() {
+  const sw = (METALS[soldMetal] || METALS.steel).swatch;
+  $('#chipMetal').style.background = state.metal === 'asSold' ? sw : METALS[state.metal].swatch;
+  const s = $('#soldSwatch'); if (s) s.style.background = sw;
+}
+function applyMetal(k) {
+  state.metal = k; viewer?.setMetal(k);
+  $$('[data-metal]', $('#metalList')).forEach((b) => b.classList.toggle('on', b.dataset.metal === k));
+  syncChip();
+  syncURL();
+}
+function applyStone(k) {
+  state.stone = k; setGemColour(k); viewer?.refresh();
+  $$('[data-stone]', $('#stoneList')).forEach((b) => b.classList.toggle('on', b.dataset.stone === k));
+  const g = GEM_COLOURS[k];
+  $('#chipStone').style.background = !k ? SOLD_STONE : gemSwatch(g);
+  syncURL();
+}
+$('#metalList').addEventListener('click', (e) => { const b = e.target.closest('[data-metal]'); if (b) applyMetal(b.dataset.metal); });
+$('#stoneList').addEventListener('click', (e) => { const b = e.target.closest('[data-stone]'); if (b) applyStone(b.dataset.stone); });
+$('#wear').addEventListener('input', (e) => { setWear(+e.target.value); viewer?.refresh(); });
+
+const pops = { toolMetal: $('#popMetal'), toolStone: $('#popStone') };
+function closePops(except) { for (const [id, p] of Object.entries(pops)) if (id !== except) { p.hidden = true; $('#' + id).setAttribute('aria-expanded', 'false'); } }
+for (const id of Object.keys(pops)) {
+  $('#' + id).addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = pops[id].hidden; closePops(id);
+    pops[id].hidden = !open; $('#' + id).setAttribute('aria-expanded', String(open));
+    if (open) pops[id].querySelector('.on, button')?.focus();
   });
 }
-function getPiece(model, soldMetal) {
-  const k = model + '|' + (soldMetal || '');
-  if (cache[k]) return cache[k];
-  const raw = BUILDERS[model]();
-  raw.updateMatrixWorld(true);
-  const sph = new THREE.Box3().setFromObject(raw).getBoundingSphere(new THREE.Sphere());
-  const inner = new THREE.Group(); inner.add(raw); raw.position.sub(sph.center);
-  const outer = new THREE.Group(); outer.add(inner);
-  Object.assign(outer.userData, { raw, norm: 1.3 / sph.radius, tilt: raw.userData.tilt || 0, soldMetal: soldMetal || 'steel', state: { t: 0, dir: 1 }, ex: 0, loopT: 0 });
-  paintPiece(outer);
-  return (cache[k] = outer);
+document.addEventListener('click', (e) => { if (!e.target.closest('.pop')) closePops(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
+
+function syncApart() {
+  $('#toolApart').setAttribute('aria-pressed', String(state.apart));
+  $('.tool__txt', $('#toolApart')).textContent = state.apart ? 'Put It Back' : 'Take Apart';
+  $('#scrubRow').hidden = !state.apart;
 }
+$('#toolApart').addEventListener('click', () => {
+  state.apart = !state.apart; syncApart();
+  viewer?.setExplode(state.apart ? 'open' : defaultMode());
+});
+$('#scrub').addEventListener('input', (e) => { viewer?.setExplode('scrub'); viewer?.setScrub(+e.target.value); });
+$('#toolZoom').addEventListener('click', () => {
+  const z = viewer ? viewer.setZoom(viewer.zoom > 1.2 ? 1 : 2.2) : 1;
+  $('#toolZoom').setAttribute('aria-pressed', String(z > 1.2));
+  $('#toolZoom').setAttribute('aria-label', z > 1.2 ? 'Zoom out' : 'Zoom in');
+});
 
-let current = null, currentKey = null;
-function show(model, metal) {
-  const k = model ? model + '|' + (metal || '') : null;
-  if (k === currentKey) return;
-  if (current) current.userData.state.dir = -1;
-  currentKey = k;
-  if (!model || model === 'none') { current = null; return; }
-  current = getPiece(model, metal);
-  current.userData.state.dir = 1; current.userData.loopT = 0;
-  if (!current.parent) stage.add(current);
-}
-
-function pickVariant(sec, k) {
-  const it = ITEMS.find((x) => x.id === sec.id); if (!it) return;
-  const v = it.variants[k];
-  sec.dataset.variant = k; sec.dataset.model = v.model; sec.dataset.metal = v.metal ?? '';
-  sec.querySelectorAll('.var').forEach((b, i) => { b.classList.toggle('on', i === k); b.setAttribute('aria-pressed', String(i === k)); });
-  sec.querySelector('.product').innerHTML = productHTML(v);
-  if (sec === active || inspecting) { show(v.model, v.metal); refreshInspector(); }
-}
-
-/* ======================= scroll + inspector ======================= */
-const sections = [...document.querySelectorAll('[data-model]')];
-let active = null, sectionProgress = 0, side = 'right', inspecting = false, explodeOn = false, inspectSec = null;
-const mouse = new THREE.Vector2(), mouseS = new THREE.Vector2();
-addEventListener('pointermove', (e) => mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)));
-
-function pickActive() {
-  const mid = innerHeight * 0.5;
-  let found = null;
-  for (const s of sections) { const r = s.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) { found = s; sectionProgress = (mid - r.top) / r.height; break; } }
-  if (found !== active) {
-    active = found;
-    show(found ? found.dataset.model : null, found?.dataset.metal);
-    side = found?.dataset.side || 'right';
-    $('#hudName').textContent = found?.dataset.name || '';
-    $('#hud').classList.toggle('show', !!found?.dataset.name);
-    document.querySelectorAll('.piece').forEach((s) => s.classList.toggle('active', s === found));
+/* ======================= which piece the stage shows ======================= */
+const defaultMode = () => (state.ctx && state.ctx.type !== 'range' ? 'auto' : 'closed');
+function applyContext(ctx, force = false) {
+  if (!force && state.ctx && state.ctx.el === ctx.el) return;
+  const typeChanged = state.ctx?.type !== ctx.type || state.ctx?.el !== ctx.el;
+  state.ctx = ctx;
+  if (typeChanged) state.apart = false;
+  syncApart();
+  const map = ctx.type === 'map';
+  stageEl.classList.toggle('is-map', map);
+  $('#stageMap').hidden = !map;
+  $('.stage__tools').hidden = map;
+  closePops();
+  $('#stageTag').textContent = '';
+  if (map) {
+    viewer?.show(null);
+    const p = PLACEMENTS.find((x) => x.id === state.spot);
+    setStageText(p ? p.name : "Where's It Going?", p ? `${p.gauge} · ${p.length}` : 'Tap a dot, or pick from the list');
+    return;
   }
-  const doc = document.documentElement;
-  $('#progress').style.transform = `scaleX(${scrollY / Math.max(1, doc.scrollHeight - innerHeight)})`;
-}
-function refreshInspector() {
-  if (!inspecting || !current) return;
-  const raw = current.userData.raw, can = canTakeApart(raw);
-  $('#explode').hidden = !can;
-  const it = ITEMS.find((x) => x.id === inspectSec?.id);
-  const v = it ? it.variants[+inspectSec.dataset.variant || 0] : null;
-  $('#insName').textContent = it ? it.type : inspectSec?.dataset.name || '';
-  $('#insSub').textContent = v ? v.product.n.replace(/^Blue Banana /, '') : '';
-  $('#insVariants').innerHTML = it && it.variants.length > 1 ? it.variants.map((x, k) => `<button class="var${k === (+inspectSec.dataset.variant || 0) ? ' on' : ''}" data-ivar="${k}">${esc(x.label)}</button>`).join('') : '';
-}
-$('#insVariants').addEventListener('click', (e) => { const b = e.target.closest('[data-ivar]'); if (b && inspectSec) { pickVariant(inspectSec, +b.dataset.ivar); explodeOn = false; syncExplodeBtn(); } });
-function syncExplodeBtn() { $('#explode').textContent = explodeOn ? 'Put It Back Together' : 'Take It Apart'; $('#explode').setAttribute('aria-pressed', String(explodeOn)); }
-function openInspector(id) {
-  const sec = document.getElementById(id); if (!sec) return;
-  if (sec !== active) sec.scrollIntoView({ behavior: 'instant', block: 'center' });
-  inspectSec = sec; show(sec.dataset.model, sec.dataset.metal);
-  inspecting = true; explodeOn = false; syncExplodeBtn();
-  document.body.classList.add('inspecting');
-  $('#inspector').setAttribute('aria-hidden', 'false');
-  controls.enabled = true; controls.autoRotate = true; controls.target.copy(LOOK);
-  camera.position.set(0, 1.25, 6.3);
-  refreshInspector();
-  $('#insClose').focus();
-}
-function closeInspector() {
-  inspecting = false; inspectSec = null; document.body.classList.remove('inspecting');
-  $('#inspector').setAttribute('aria-hidden', 'true');
-  controls.enabled = false; camera.position.copy(HOME); camera.lookAt(LOOK);
-  active = null; pickActive();
-}
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-inspect]'); if (b) openInspector(b.dataset.inspect); });
-$('#insClose').addEventListener('click', closeInspector);
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspecting) closeInspector(); });
-$('#explode').addEventListener('click', () => { explodeOn = !explodeOn; syncExplodeBtn(); });
-controls.addEventListener('start', () => { controls.autoRotate = false; });
-$('#wear').addEventListener('input', (e) => setWear(+e.target.value));
-
-/* ======================= loop ======================= */
-let vw = 0, vh = 0;
-function resize() { vw = innerWidth; vh = innerHeight; renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
-const view = { x: 0, y: 0 };
-const ease = (t) => 1 - Math.pow(1 - t, 3);
-const back = (t) => { const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-const clock = new THREE.Clock();
-let first = true;
-
-function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  if (!inspecting) pickActive();
-  mouseS.lerp(mouse, 0.05);
-
-  const wide = vw > 900;
-  const tx = inspecting ? 0 : wide ? (side === 'right' ? -vw * 0.2 : vw * 0.2) : 0;
-  const ty = inspecting ? 0 : wide ? 0 : vh * 0.17;
-  view.x += (tx - view.x) * 0.06; view.y += (ty - view.y) * 0.06;
-  camera.setViewOffset(vw, vh, view.x, view.y, vw, vh);
-
-  for (const p of [...stage.children]) {
-    const st = p.userData.state, raw = p.userData.raw;
-    st.t = THREE.MathUtils.clamp(st.t + st.dir * dt * 1.6, 0, 1);
-    if (st.t <= 0 && st.dir < 0) { stage.remove(p); continue; }
-    const s = p.userData.norm * (st.dir > 0 ? Math.max(0.0001, back(st.t)) : ease(st.t));
-    p.scale.setScalar(s / (1 + p.userData.ex * 0.35));
-    const spinIn = (1 - ease(st.t)) * (st.dir > 0 ? 2.2 : -2.2);
-    if (!inspecting || p !== current) {
-      const prog = p === current ? sectionProgress : 0;
-      p.rotation.y = t * 0.26 + prog * Math.PI * 1.2 + spinIn + mouseS.x * 0.3;
-      p.rotation.x = 0.04 + p.userData.tilt + Math.sin(t * 0.5) * 0.1 - mouseS.y * 0.2;
-      p.rotation.z = Math.sin(t * 0.33) * 0.04;
-      p.position.y = Math.sin(t * 0.9) * 0.04;
-    }
-    // demo the mechanism on scroll; the inspector button drives it by hand
-    const isCur = p === current;
-    if (isCur && !inspecting && raw.userData.loop) { p.userData.loopT += dt; raw.userData.loop(p.userData.loopT); if (raw.userData.currentAddon) $('#hudName').textContent = `Add On: ${raw.userData.currentAddon}`; continue; }
-    const dur = takeApartSecs(raw);
-    let target = 0;
-    if (inspecting && isCur) target = explodeOn ? 1 : 0;
-    else if (isCur && canTakeApart(raw)) {
-      p.userData.loopT += dt;
-      const ph = p.userData.loopT % (dur * 2 + 4.2);
-      target = ph < 1.4 ? 0 : ph < dur + 3.0 ? 1 : 0;
-    }
-    p.userData.ex += THREE.MathUtils.clamp(target - p.userData.ex, -dt / dur, dt / dur);
-    explodeTo(raw, p.userData.ex);
+  let model, metal, name, sub;
+  if (ctx.type === 'range') {
+    const it = byId[state.item], v = it.variants[state.variant];
+    model = v.model; metal = v.metal; name = it.type; sub = `${esc(v.label)} · ${esc(priceText(v.product.p))}`;
+  } else if (ctx.type === 'hero') {
+    const it = byId[ctx.el.dataset.item], v = it.variants[+ctx.el.dataset.variant];
+    model = ctx.el.dataset.stage; metal = ctx.el.dataset.metal; name = ctx.el.dataset.name; sub = `${esc(it.type)} · ${esc(priceText(v.product.p))}`;
+  } else {
+    model = ctx.el.dataset.model; metal = ctx.el.dataset.metal; name = ctx.el.dataset.name; sub = 'How it stays in';
   }
-  if (inspecting) controls.update();
-  renderShadow();
-  renderer.render(scene, camera);
-  if (first) { first = false; document.body.classList.add('ready'); }
-  requestAnimationFrame(frame);
+  setStageText(name, sub);
+  soldMetal = metal || 'steel'; syncChip();
+  if (!viewer) return;
+  viewer.show(model, metal);
+  viewer.setExplode(state.apart ? 'open' : defaultMode());
+  $('#toolApart').hidden = !viewer.canTakeApart();
 }
 
-loaderText.textContent = 'Polishing';
-getPiece('hero', 'steel');
-applyMetalChoice('asSold'); applyGem('');
-pickActive();
-requestAnimationFrame(frame);
+const probes = () => [$('#top'), $('#finder'), $('#fastenings'), ...$$('.fasten__step'), $('#range'), $('#sizes'), $('#get-pierced')];
+function readContext() {
+  const sb = stageEl.getBoundingClientRect();
+  const y = phone.matches ? sb.bottom + (innerHeight - sb.bottom) * 0.3 : innerHeight * 0.45;
+  let el = null;
+  for (const p of probes()) if (p.getBoundingClientRect().top <= y) el = p;
+  el ||= $('#top');
+  if (el.id === 'fastenings') el = $('.fasten__step');
+  const st = el.dataset.stage;
+  const type = st === 'map' ? 'map' : st === 'piece' ? 'piece' : st === 'range' ? 'range' : 'hero';
+  $$('.fasten__step').forEach((s) => s.classList.toggle('is-active', s === el));
+  applyContext({ el, type });
+}
+let ticking = false;
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; readContext(); }); } }, { passive: true });
+addEventListener('resize', readContext);
 
-// warm the rest of the range in idle time so scrolling stays smooth
-const queue = [...THREADING.map((x) => [x.model, x.metal]), ...ITEMS.flatMap((x) => x.variants.map((v) => [v.model, v.metal]))];
-const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
-function warm(dl) { while (queue.length && dl.timeRemaining() > 4) { const [m, mt] = queue.shift(); getPiece(m, mt); } if (queue.length) idle(warm); }
-idle(warm);
+/* entrances: each part of a section rises in once, in order */
+$$('.col section').forEach((sec) => [...sec.children].forEach((c, i) => { if (!c.hasAttribute('data-reveal') && !c.matches('#fastenList, .sr-only')) { c.setAttribute('data-reveal', ''); c.style.setProperty('--d', `${Math.min(i, 4) * 80}ms`); } }));
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  $$('[data-reveal]').forEach((el) => io.observe(el));
+} else $$('[data-reveal]').forEach((el) => el.classList.add('in'));
+
+/* ======================= start the 3D ======================= */
+let viewer = null;
+selectItem(state.item, state.variant);
+applyMetal(state.metal); applyStone(state.stone);
+readContext();
+try {
+  const { createViewer } = await import('./viewer.js');
+  viewer = await createViewer({
+    canvas: $('#gl'), host: stageEl,
+    safe: () => ({ top: phone.matches ? 30 : 48, bottom: $('#stageBar').offsetHeight }),
+    onExplode: (v) => { if (state.apart) $('#scrub').value = v; },
+    onAddon: (n) => { $('#stageTag').textContent = `Add On: ${n}`; },
+  });
+  if (params.has('debug')) window.__viewer = viewer;
+  $('#loaderText').textContent = 'Polishing';
+  viewer.setMetal(state.metal);
+  applyContext(state.ctx, true);
+  await viewer.compile();
+  document.body.classList.add('ready');
+  // build the rest of the range while the browser is idle, so picking one later is instant
+  const queue = [...THREADING.map((x) => [x.model, x.metal]), ...ITEMS.flatMap((x) => x.variants.map((v) => [v.model, v.metal]))];
+  const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
+  const warm = (dl) => { while (queue.length && dl.timeRemaining() > 4) viewer.warm(...queue.shift()); if (queue.length) idle(warm); };
+  idle(warm);
+} catch (err) {
+  console.error(err);
+  $('#loaderText').textContent = "Your browser couldn't start the 3D view. Everything else on the page still works.";
+  $('.stage__loading i').remove();
+}

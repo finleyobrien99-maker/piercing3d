@@ -170,3 +170,57 @@ export const ITEMS = [
       { label: 'Glitter Acrylic', model: 'taper-glitter', metal: null, product: P('Blue Banana Acrylic Glitter Ear Stretcher (Blue)', '£3.50', 'blue-banana-acrylic-blue-glitter-ear-stretcher-12-18mm') },
       { label: 'Steel', model: 'taper-steel', metal: 'steel', product: P('Blue Banana Steel O-Rings Taper (Silver)', '£7.99', 'steel-taper-w-o-rings-silv') }] },
 ];
+
+// ---------------- Where it's going ----------------
+// Hotspots sit on the line drawings in anatomy.js (400 x 560 box). Sizes are the typical healed sizes
+// most people wear; a new piercing is fitted by the piercer, who says when it can be changed.
+const PL = (area, id, name, x, y, items, gauge, length) => ({ area, id, name, x, y, items, gauge, length });
+export const AREAS = [
+  { id: 'ear', name: 'Ear' },
+  { id: 'face', name: 'Face' },
+  { id: 'body', name: 'Body' },
+];
+export const PLACEMENTS = [
+  PL('ear', 'helix', 'Helix', 324, 120, ['labret', 'threadless-top', 'hinged-segment-ring', 'seamless-ring', 'bcr'], '1.2mm', '6–8mm bar or 8mm ring'),
+  PL('ear', 'forward-helix', 'Forward Helix', 176, 150, ['labret', 'threadless-top'], '1.2mm', '6mm bar'),
+  PL('ear', 'industrial', 'Industrial', 262, 58, ['industrial-bar', 'straight-barbell'], '1.6mm', '32–38mm bar'),
+  PL('ear', 'rook', 'Rook', 214, 196, ['curved-barbell', 'daith-ring'], '1.2mm', '6–8mm bar'),
+  PL('ear', 'flat', 'Flat', 304, 196, ['labret', 'threadless-top'], '1.2mm', '6–8mm bar'),
+  PL('ear', 'daith', 'Daith', 196, 248, ['daith-ring', 'hinged-segment-ring', 'circular-barbell'], '1.2mm', '8–10mm ring'),
+  PL('ear', 'tragus', 'Tragus', 168, 326, ['tragus-bar', 'labret', 'threadless-top'], '1.2mm', '6mm bar'),
+  PL('ear', 'conch', 'Conch', 238, 316, ['labret', 'threadless-top', 'bcr', 'ear-cuff'], '1.2mm', '6–8mm bar or 10–12mm ring'),
+  PL('ear', 'snug', 'Snug', 288, 300, ['curved-barbell'], '1.2mm', '6–8mm bar'),
+  PL('ear', 'anti-tragus', 'Anti Tragus', 244, 384, ['tragus-bar', 'curved-barbell'], '1.2mm', '6–8mm bar'),
+  PL('ear', 'lobe', 'Lobe', 222, 458, ['earring-stud', 'labret', 'seamless-ring', 'bcr', 'earring-hoop'], '1.2mm', '6–8mm bar or 8–10mm ring'),
+  PL('ear', 'stretched', 'Stretched Lobe', 252, 494, ['plug', 'tunnel', 'flesh-tube', 'stretcher', 'ear-hanger'], '2mm and up', 'Sized to your stretch'),
+  PL('face', 'eyebrow', 'Eyebrow', 286, 198, ['curved-barbell', 'bcr'], '1.2mm', '8–10mm bar'),
+  PL('face', 'nostril', 'Nostril', 224, 328, ['nose-stud', 'ring', 'threadless-top'], '0.8–1mm', '6–8mm stud or 8mm ring'),
+  PL('face', 'septum', 'Septum', 200, 349, ['circular-barbell', 'hinged-segment-ring', 'ring'], '1.2–1.6mm', '8–10mm'),
+  PL('face', 'cheek', 'Cheek', 286, 342, ['microdermal-anchor', 'microdermal-top'], 'Microdermal', 'Fitted by your piercer'),
+  PL('face', 'medusa', 'Medusa', 200, 370, ['labret', 'threadless-top'], '1.2mm', '6–8mm bar'),
+  PL('face', 'monroe', 'Monroe', 238, 374, ['labret', 'threadless-top'], '1.2mm', '6–8mm bar'),
+  PL('face', 'tongue', 'Tongue', 200, 404, ['straight-barbell', 'piercing-add-on'], '1.6mm', '16mm bar'),
+  PL('face', 'lip', 'Lip Ring', 246, 410, ['bcr', 'seamless-ring', 'circular-barbell'], '1.2mm', '8–10mm ring'),
+  PL('face', 'labret', 'Labret', 200, 452, ['labret', 'threadless-top'], '1.2mm', '6–10mm bar'),
+  PL('body', 'neck', 'Neck Surface', 222, 60, ['staple-bar', 'microdermal-anchor'], 'Surface or microdermal', 'Fitted by your piercer'),
+  PL('body', 'collarbone', 'Collarbone', 276, 120, ['microdermal-anchor', 'staple-bar'], 'Surface or microdermal', 'Fitted by your piercer'),
+  PL('body', 'chest', 'Chest Surface', 200, 170, ['staple-bar', 'microdermal-anchor'], 'Surface or microdermal', 'Fitted by your piercer'),
+  PL('body', 'nipple', 'Nipple', 254, 222, ['nipple-bar', 'straight-barbell', 'circular-barbell'], '1.6mm', '12–16mm bar'),
+  PL('body', 'navel', 'Navel', 200, 356, ['navel-bar', 'curved-barbell'], '1.6mm', '10mm bar'),
+  PL('body', 'hip', 'Hip Surface', 302, 430, ['microdermal-anchor', 'staple-bar'], 'Surface or microdermal', 'Fitted by your piercer'),
+];
+
+// ---------------- Real Blue Banana product photos ----------------
+// From the Blue Banana site build (bluebananatest). Each is the same kind of piece as the 3D model,
+// so it shows the real thing next to the render; it is not always the exact product modelled.
+const PH = (file, n, slug, zoom = 1) => ({ zoom, src: `assets/bb/blue-banana-${file}-480.jpg`, src2: `assets/bb/blue-banana-${file}-840.jpg`, n, u: BB + slug });
+export const PHOTOS = {
+  labret: PH('polished-titanium-internally-threaded-labret-silver', 'Polished Titanium Internally Threaded Labret (Silver)', 'lab-pol-ti-int-thr-silv'),
+  bcr: PH('surgical-steel-threadless-chunky-bcr-silver', 'Surgical Steel Chunky BCR (Silver)', 'surg-steel-bcr-silv-ext'),
+  'hinged-segment-ring': PH('coloured-titanium-threadless-hinged-segment-ring-rainbow', 'Coloured Titanium Hinged Segment Ring (Rainbow)', 'rainbow-1mm-hinged-segment-ringg'),
+  'seamless-ring': PH('14k-gold-threadless-seamless-ring-gold', '14K Gold Seamless Ring (Gold)', 'thrless-seamless-ring-14k-gold-gold'),
+  stretcher: PH('steel-o-rings-taper-silver', 'Steel O-Rings Taper (Silver)', 'steel-taper-w-o-rings-silv'),
+  'flesh-tube': PH('steel-xl-tunnels-o-ring-silver', 'Steel XL Tunnels O Ring (Silver)', 'tunnels-o-ring-xl-steel-silv'),
+  'thread-internal': PH('plasma-gold-internally-threaded-jewelled-ball-aqua', 'Plasma Gold Internally Threaded Jewelled Ball (Aqua)', 'plas-gold-jew-ball-int-thr-aqua', 2.6),
+  'thread-external': PH('plasma-gold-externally-threaded-jewelled-ball-capri', 'Plasma Gold Externally Threaded Jewelled Ball (Capri)', 'blue-banana-plasma-gold-5mm-capri-jewelled-balll', 1.7),
+};
