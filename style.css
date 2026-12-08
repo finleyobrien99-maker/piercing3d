@@ -45,7 +45,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .btn--yellow:hover { background: var(--bb-yellow-hover); }
 .btn--dark { background: var(--bb-ink); color: #fff; }
 .btn--dark:hover { background: var(--bb-light); color: var(--bb-ink); }
-.btn--wide { min-width: 240px; }
+.btn--wide { min-width: min(240px, 100%); }
 .link { font-weight: 700; color: var(--bb-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; transition: color .2s; }
 .link:hover { color: var(--bb-blue); }
 
@@ -227,7 +227,7 @@ h3 { font: 700 var(--t-m)/1.2 var(--font-body); }
 /* get pierced */
 .prompt { font-size: 28px; line-height: 1.25; font-weight: 500; max-width: 30ch; }
 .prompt span { color: var(--bb-soft); display: block; }
-.pierced__row { display: grid; grid-template-columns: 195px 1fr; gap: 28px; align-items: center; margin-top: 40px; }
+.pierced__row { display: grid; grid-template-columns: minmax(0, 195px) minmax(0, 1fr); gap: 28px; align-items: center; margin-top: 40px; }
 .pierced__row p { margin-bottom: 20px; }
 .pierced__row .link { display: inline-block; margin-top: 16px; }
 .pierced__row .btn + .link { margin-left: 0; display: block; }
@@ -246,6 +246,17 @@ h3 { font: 700 var(--t-m)/1.2 var(--font-body); }
 .js [data-reveal].in { opacity: 1; transform: none; }
 
 /* ---------------- tablet and phone ---------------- */
+@media (max-width: 1240px) {
+  /* a narrower stage: the tools become icon buttons so the bar stays on one line */
+  .stage__bar { flex-wrap: nowrap; }
+  .stage__now { flex: 1; }
+  .stage__tools { flex-wrap: nowrap; gap: 4px; }
+  .tool { width: 44px; padding: 0; justify-content: center; }
+  .tool__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tool__chip { width: 20px; height: 20px; }
+  .stage__scrub { position: absolute; left: 0; right: 0; bottom: 100%; padding: 8px 16px; background: #fff; }
+  .pierced__row { grid-template-columns: minmax(0, 140px) minmax(0, 1fr); gap: 20px; }
+}
 @media (max-width: 1180px) {
   .site-header nav { display: none; }
   .site-header { grid-template-columns: auto 1fr; }
@@ -261,13 +272,7 @@ h3 { font: 700 var(--t-m)/1.2 var(--font-body); }
   .stage { top: 0; height: 48svh; z-index: 40; }
   .stage__bar { padding: 6px 8px 6px 14px; gap: 6px; }
   .stage__now strong { font-size: var(--t-s); }
-  .stage__bar { flex-wrap: nowrap; }
-  .stage__now { flex: 1; }
-  .stage__tools { flex-wrap: nowrap; gap: 4px; }
-  .tool { height: 42px; width: 42px; padding: 0; justify-content: center; }
-  .tool__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .tool__chip { width: 20px; height: 20px; }
-  .stage__scrub { position: absolute; left: 0; right: 0; bottom: 100%; padding: 8px 14px; background: #fff; }
+  .tool { height: 42px; width: 42px; }
   .stage__tag { left: 14px; top: 12px; }
   .hot::before { width: 15px; height: 15px; border-width: 2px; }
   .pop { right: 8px; left: 8px; width: auto; bottom: calc(var(--bar-h) + 6px); padding: 16px; }
@@ -276,7 +281,7 @@ h3 { font: 700 var(--t-m)/1.2 var(--font-body); }
   .choice strong { font-size: var(--t-m); }
   .lead { font-size: var(--t-b); }
   .prompt { font-size: var(--t-m); }
-  .pierced__row { grid-template-columns: 120px 1fr; gap: 18px; }
+  .pierced__row { grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 18px; }
   .real { grid-template-columns: 120px 1fr; }
   .real img { width: 120px; height: 120px; }
   .row { grid-template-columns: 1fr 1fr; }
