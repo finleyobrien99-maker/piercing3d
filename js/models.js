@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAT, gemMat } from './materials.js';
+import { MAT, gemMesh } from './materials.js';
 
 // All units are millimetres. Every builder returns a THREE.Group.
 // Parts that come apart carry userData.ex (explode offset) or userData.hinge.
@@ -35,7 +35,10 @@ function orientedGroup(pos, dir) { const g = new THREE.Group(); g.position.copy(
 // ---------- gems ----------
 function gemGeo(d) {
   const r = d / 2;
-  return new THREE.LatheGeometry(v2([[0, -r * 0.86], [r * 0.5, -r * 0.44], [r, -r * 0.02], [r, r * 0.05], [r * 0.82, r * 0.18], [r * 0.56, r * 0.3], [0, r * 0.3]]), 16);
+  // non-indexed so every facet gets its own flat normal
+  const g = new THREE.LatheGeometry(v2([[0, -r * 0.86], [r * 0.5, -r * 0.44], [r, -r * 0.02], [r, r * 0.05], [r * 0.82, r * 0.18], [r * 0.56, r * 0.3], [0, r * 0.3]]), 16).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
 }
 
 // ---------- heads (built with their base at y=0, pointing +Y) ----------
@@ -46,12 +49,12 @@ const HEADS = {
   gem(d, color = 'clear') { // bezel set
     const r = d / 2, g = new THREE.Group(), w = new THREE.Group();
     g.add(lathe([[0, -r * 0.95], [r * 0.55, -r * 0.95], [r * 1.1, -r * 0.12], [r * 1.15, r * 0.14], [r * 1.07, r * 0.24], [r * 0.97, r * 0.17], [r * 0.9, -r * 0.2], [0, -r * 0.2]], 64));
-    const gem = M(gemGeo(d), gemMat(color)); gem.position.y = r * 0.01; g.add(gem);
+    const gem = gemMesh(gemGeo(d), color); gem.position.y = r * 0.01; g.add(gem);
     g.position.y = r * 0.95; w.add(g); return w;
   },
   prong(d, color = 'clear', n = 4) {
     const r = d / 2, g = new THREE.Group(), w = new THREE.Group();
-    g.add(M(gemGeo(d), gemMat(color)));
+    g.add(gemMesh(gemGeo(d), color));
     const ring = M(new THREE.TorusGeometry(r * 0.62, r * 0.07, 12, 48)); ring.rotation.x = PI / 2; ring.position.y = -r * 0.42; g.add(ring);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * PI * 2 + PI / n, c = Math.cos(a), s = Math.sin(a);

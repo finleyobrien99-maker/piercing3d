@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MAT, FINISHES, setFinish, setWear, makeEnvironment, makeSparkTexture } from './materials.js';
+import { MAT, FINISHES, setFinish, setWear, loadEnvironment } from './materials.js';
 import { BUILDERS } from './models.js';
 import { THREADING, ITEMS } from './data.js';
 
@@ -82,8 +78,8 @@ applyFinish('titanium');
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping; // product-photo style, no filmic crush
+renderer.toneMappingExposure = 1.2;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x060607);
@@ -91,33 +87,14 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
 camera.position.set(0, 0, 7);
 
 loaderText.textContent = 'Lighting the studio';
-scene.environment = makeEnvironment(renderer);
-
-const lights = [0xffffff, 0xfff0e0, 0xdde8ff].map((c, i) => {
-  const l = new THREE.PointLight(c, 18, 0, 2); l.userData.phase = i * 2.1; scene.add(l); return l;
-});
-const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(3, 5, 4); scene.add(key);
-
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.86);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+scene.environment = await loadEnvironment(renderer);
+scene.environmentIntensity = 1.25;
 
 const controls = new OrbitControls(camera, canvas);
 controls.enabled = false; controls.enableDamping = true; controls.enablePan = false;
 controls.minDistance = 2.6; controls.maxDistance = 14; controls.autoRotateSpeed = 1.2;
 
-// dust
-const dustGeo = new THREE.BufferGeometry();
-const DN = 380, dp = new Float32Array(DN * 3);
-for (let i = 0; i < DN; i++) { dp[i * 3] = (Math.random() - 0.5) * 14; dp[i * 3 + 1] = (Math.random() - 0.5) * 9; dp[i * 3 + 2] = (Math.random() - 0.5) * 6 - 1; }
-dustGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
-const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0x9a9aa4, size: 0.018, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-scene.add(dust);
-
 const stage = new THREE.Group(); scene.add(stage);
-const sparkTex = makeSparkTexture();
 const cache = {};
 
 function getPiece(k) {
@@ -133,19 +110,6 @@ function getPiece(k) {
   const parts = [];
   raw.traverse((o) => { if (o.userData.ex || o.userData.hinge) { o.userData.home = o.position.clone(); o.userData.homeQ = o.quaternion.clone(); parts.push(o); } });
   outer.userData.parts = parts;
-  // glints
-  const metals = []; raw.traverse((o) => { if (o.isMesh && o.material === MAT.metal && o.geometry.attributes.normal) metals.push(o); });
-  const sparks = [];
-  for (let i = 0; i < 16 && metals.length; i++) {
-    const m = metals[(Math.random() * metals.length) | 0];
-    const pa = m.geometry.attributes.position, na = m.geometry.attributes.normal, j = (Math.random() * pa.count) | 0;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    sp.material.color.setScalar(2.5);
-    sp.position.fromBufferAttribute(pa, j).addScaledVector(new THREE.Vector3().fromBufferAttribute(na, j), sph.radius * 0.012);
-    sp.userData = { phase: Math.random() * 50, speed: 0.5 + Math.random() * 1.3, size: sph.radius * (0.1 + Math.random() * 0.14) };
-    sp.scale.setScalar(1e-4); m.add(sp); sparks.push(sp);
-  }
-  outer.userData.sparks = sparks;
   outer.userData.state = { t: 0, dir: 1 };
   outer.userData.ex = 0;
   return (cache[k] = outer);
@@ -226,8 +190,7 @@ $('#wear').addEventListener('input', (e) => setWear(+e.target.value));
 let vw = 0, vh = 0;
 function resize() {
   vw = innerWidth; vh = innerHeight;
-  renderer.setSize(vw, vh, false); composer.setSize(vw, vh);
-  bloom.resolution.set(vw / 2, vh / 2);
+  renderer.setSize(vw, vh, false);
   camera.aspect = vw / vh; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -271,24 +234,11 @@ function frame() {
     else if (animated) { const ph = (t * 0.32) % 1; target = THREE.MathUtils.smoothstep(Math.sin(ph * Math.PI * 2) * 0.5 + 0.5, 0.25, 0.85); }
     p.userData.ex += (target - p.userData.ex) * (inspecting ? 0.08 : 0.15);
     applyExplode(p, p.userData.ex);
-    for (const sp of p.userData.sparks) {
-      const v = Math.pow(Math.max(0, Math.sin(t * sp.userData.speed + sp.userData.phase)), 30);
-      sp.scale.setScalar(Math.max(1e-4, sp.userData.size * v));
-      sp.material.rotation = t * 0.4 + sp.userData.phase;
-    }
   }
 
-  lights.forEach((l, i) => {
-    const a = t * (0.35 + i * 0.12) + l.userData.phase;
-    l.position.set(Math.cos(a) * 4, Math.sin(a * 0.7) * 2.5 + 1, Math.sin(a) * 4 + 2);
-  });
-  scene.environmentRotation.y = t * 0.06;
-  const d = dust.geometry.attributes.position;
-  for (let i = 0; i < DN; i++) { let y = d.getY(i) + dt * 0.04; if (y > 4.5) y = -4.5; d.setY(i, y); }
-  d.needsUpdate = true;
 
   if (inspecting) controls.update();
-  composer.render();
+  renderer.render(scene, camera);
   if (first) { first = false; document.body.classList.add('ready'); }
   requestAnimationFrame(frame);
 }

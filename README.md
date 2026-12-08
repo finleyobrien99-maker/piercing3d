@@ -16,7 +16,9 @@ A 3D field guide to piercing jewellery. Every type in the piercing range is rebu
 - Plain HTML, CSS and ES modules, with no build step. three.js 0.170 is loaded from jsDelivr.
 - Every model is procedural (`js/models.js`), built from lathes, tubes, helix threads and brilliant-cut gem geometry, in millimetres.
 - Metal is `MeshPhysicalMaterial`. The roughness and bump maps are painted on a canvas at runtime (scratches, polishing swirls and dings), so the wear slider literally repaints them.
-- Reflections come from a custom studio environment made of strip lights and softboxes, which is what gives the chrome its streaks. Moving point lights, bloom and sparkle sprites add the glints.
+- Lighting is a real photographed studio HDRI (Poly Haven "Studio Small 03", CC0) in `assets/`, with neutral tone mapping. There's no bloom or fake flares.
+- Metal colours use measured reflectance values (titanium, steel, gold), and the scratches are fine, low-contrast hairlines.
+- Gems are faceted cubic zirconia (IOR 2.17). The studio image is refracted through each flat facet, with a separate reflective surface layer on top.
 
 ## Run locally
 
