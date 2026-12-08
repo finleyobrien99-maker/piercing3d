@@ -115,12 +115,45 @@ function getPiece(k) {
   return (cache[k] = outer);
 }
 
-function applyExplode(piece, t) {
-  for (const o of piece.userData.parts) {
-    if (o.userData.ex) o.position.copy(o.userData.home).addScaledVector(o.userData.ex, t);
-    if (o.userData.hinge) { o.quaternion.copy(o.userData.homeQ); o.rotateOnAxis(o.userData.hinge.axis, o.userData.hinge.angle * t); }
+// ---- take-apart choreography: one part at a time, like hands doing it ----
+const UPV = new THREE.Vector3(0, 1, 0), XV = new THREE.Vector3(1, 0, 0), tmpV = new THREE.Vector3();
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const inOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+const outBack = (x) => { const c = 1.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+
+function animatePart(o, u) {
+  const d = o.userData;
+  o.position.copy(d.home); o.quaternion.copy(d.homeQ);
+  if (d.hinge) { o.rotateOnAxis(d.hinge.axis, d.hinge.angle * (u < 1 ? outBack(u) : 1)); return; }
+  const exLen = d.ex.length(); tmpV.copy(d.ex).normalize();
+  const m = d.motion || { type: 'pop' };
+  let dist = 0;
+  if (m.type === 'screw') {
+    // turn anticlockwise and back out along the thread, then lift clear
+    const a = clamp01(u / 0.72), turn = inOut(a);
+    o.rotateOnAxis(UPV, turn * m.turns * Math.PI * 2);
+    dist = turn * m.thread + outCubic(clamp01((u - 0.72) / 0.28)) * Math.max(0, exLen - m.thread);
+  } else if (m.type === 'pull') {
+    // grip, wiggle it loose against the bent pin, then pull straight out
+    const a = clamp01(u / 0.4);
+    o.rotateOnAxis(XV, Math.sin(a * Math.PI * 5) * 0.09 * (1 - a));
+    o.rotateOnAxis(UPV, Math.sin(a * Math.PI * 3) * 0.25 * (1 - a));
+    dist = inOut(a) * exLen * 0.12 + outCubic(clamp01((u - 0.4) / 0.6)) * exLen * 0.88;
+  } else {
+    // pop: small nudge against the ring's tension, then it springs free
+    const a = clamp01(u / 0.3);
+    dist = inOut(a) * exLen * 0.08 + outCubic(clamp01((u - 0.3) / 0.7)) * exLen * 0.92;
+    o.position.z += Math.sin(clamp01(u / 0.3) * Math.PI) * exLen * 0.05;
   }
+  o.position.addScaledVector(tmpV, dist);
 }
+
+function applyExplode(piece, t) {
+  const parts = piece.userData.parts, n = parts.length;
+  parts.forEach((o, i) => animatePart(o, clamp01((t * n - i) / 0.85)));
+}
+const takeApartSecs = (p) => 2.2 * Math.max(1, p.userData.parts.length);
 
 let current = null, currentKey = null;
 function show(k) {
@@ -218,7 +251,7 @@ function frame() {
     st.t = THREE.MathUtils.clamp(st.t + st.dir * dt * 1.6, 0, 1);
     if (st.t <= 0 && st.dir < 0) { stage.remove(p); continue; }
     const s = p.userData.norm * (st.dir > 0 ? Math.max(0.0001, back(st.t)) : ease(st.t));
-    p.scale.setScalar(s);
+    p.scale.setScalar(s / (1 + p.userData.ex * 0.35)); // ease back so the parts stay in frame
     const spinIn = (1 - ease(st.t)) * (st.dir > 0 ? 2.4 : -2.4);
     if (!inspecting || p !== current) {
       const prog = p === current ? sectionProgress : 0;
@@ -227,12 +260,18 @@ function frame() {
       p.rotation.z = Math.sin(t * 0.33) * 0.05;
       p.position.y = Math.sin(t * 0.9) * 0.05;
     }
-    // explode
+    // take apart / put back together at hand speed
     const animated = active?.dataset.anim === 'loop' && p === current;
+    const dur = takeApartSecs(p);
     let target = 0;
     if (inspecting && p === current) target = explodeOn ? 1 : 0;
-    else if (animated) { const ph = (t * 0.32) % 1; target = THREE.MathUtils.smoothstep(Math.sin(ph * Math.PI * 2) * 0.5 + 0.5, 0.25, 0.85); }
-    p.userData.ex += (target - p.userData.ex) * (inspecting ? 0.08 : 0.15);
+    else if (animated) {
+      p.userData.loopT = (p.userData.loopT || 0) + dt;
+      const ph = p.userData.loopT % (dur * 2 + 3);
+      target = ph < dur + 1.5 ? 1 : 0;
+    } else p.userData.loopT = 0;
+    const step = dt / dur;
+    p.userData.ex += THREE.MathUtils.clamp(target - p.userData.ex, -step, step);
     applyExplode(p, p.userData.ex);
   }
 

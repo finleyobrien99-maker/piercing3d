@@ -128,7 +128,13 @@ function attachEnd(parent, pos, dir, spec, g, capR = 0) {
     const zLocal = V(0, 0, 1).applyQuaternion(qi);
     head.position.set(0, spec.d * 0.5, 0).addScaledVector(zLocal, -spec.d * 0.55);
   }
-  if (spec.fasten !== 'weld') top.userData.ex = dir.clone().multiplyScalar(spec.d * 0.9 + g * 3.2);
+  if (spec.fasten !== 'weld') {
+    top.userData.ex = dir.clone().multiplyScalar(spec.d * 0.6 + g * 2.6);
+    // how a hand takes it off: internal pin is g*1.9 long, external thread g*1.5
+    if (spec.fasten === 'internal') top.userData.motion = { type: 'screw', thread: g * 1.9, turns: 6 };
+    else if (spec.fasten === 'external') top.userData.motion = { type: 'screw', thread: g * 1.5, turns: 5 };
+    else if (spec.fasten === 'threadless') top.userData.motion = { type: 'pull' };
+  }
   parent.add(top);
   return top;
 }
@@ -223,8 +229,9 @@ function navel(color = 'purple') {
   const drop = HEADS.prong(6, color === 'clear' ? 'aurora' : 'clear', 6);
   drop.rotation.x = PI / 2; drop.position.set(end.x, y - 3, -2.4); dangle.add(drop);
   const loop = M(new THREE.TorusGeometry(0.6, 0.15, 12, 32)); loop.position.set(end.x, y + 0.2, 0.4); loop.rotation.y = PI / 2; dangle.add(loop);
-  dangle.userData.ex = bottom.userData.ex.clone();
   grp.add(dangle);
+  grp.updateMatrixWorld(true);
+  bottom.attach(dangle); // the dangle hangs off the bottom gem, so it comes off with it
   grp.userData.front = true;
   return grp;
 }
@@ -240,7 +247,7 @@ B['bcr'] = () => {
   const bead = new THREE.Group(); bead.position.set(0, -R, 0);
   bead.add(M(new THREE.SphereGeometry(bd / 2, 72, 48)));
   for (const s of [-1, 1]) { const k = orientedGroup(V(s * bd / 2 * 0.985, 0, 0), V(s, 0, 0)); k.add(disc(g * 0.36, MAT.hole)); bead.add(k); }
-  bead.userData.ex = V(0, -4, 1);
+  bead.userData.ex = V(0, -4, 1); bead.userData.motion = { type: 'pop' };
   grp.add(bead);
   return grp;
 };
@@ -248,7 +255,7 @@ B['bcr'] = () => {
 B['segment'] = () => {
   const grp = new THREE.Group(), R = 5, g = 1.2, s = 0.62;
   grp.add(arcTube(R, -PI / 2 + s / 2, PI * 2 - s, g).grp);
-  const seg = arcTube(R, -PI / 2 - s / 2, s, g).grp; seg.userData.ex = V(0, -4, 1.5); grp.add(seg);
+  const seg = arcTube(R, -PI / 2 - s / 2, s, g).grp; seg.userData.ex = V(0, -4, 1.5); seg.userData.motion = { type: 'pop' }; grp.add(seg);
   return grp;
 };
 
@@ -344,7 +351,7 @@ B['flesh-tube'] = () => {
   th.add(M(new THREE.TubeGeometry(new Helix(r - 0.12, 2.2, turns), turns * 48, 0.13, 8, false)));
   th.position.y = L - 2.3; grp.add(th);
   const cap = lathe([[r - 0.1, 0], [r + 0.75, 0], [r + 0.95, 0.35], [r + 0.75, 1.0], [r - 0.1, 1.0], [r - 0.1, 0]], 160);
-  const capG = new THREE.Group(); capG.add(cap); capG.position.y = L - 1.6; capG.userData.ex = V(0, 6, 0); grp.add(capG);
+  const capG = new THREE.Group(); capG.add(cap); capG.position.y = L - 1.6; capG.userData.ex = V(0, 6, 0); capG.userData.motion = { type: 'screw', thread: 2.2, turns: 4 }; grp.add(capG);
   grp.rotation.x = PI / 2;
   const w = new THREE.Group(); w.add(grp); return w;
 };
